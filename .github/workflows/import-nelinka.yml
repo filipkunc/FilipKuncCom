@@ -1,0 +1,65 @@
+name: Import tested Nelinka release
+on:
+  push:
+    branches: [agent/import-nelinka-a613784c649c]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: importer
+      - uses: actions/checkout@v5
+        with:
+          ref: 70e111f92a1f0907f9d6f8b3f5fe2e02c17b615e
+          path: website
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Download and verify tested package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/811589844" -H "Accept: application/octet-stream" > nelinka-web.tar.gz
+          echo '7a597119740157be4bdca782568ba1a70a98fb2cf36bcbea366764faee121fe7  nelinka-web.tar.gz' | sha256sum --check
+          python3 - <<'PY'
+          import hashlib, json, pathlib, tarfile
+          commit = 'a613784c649ceeb00f8be8dad3fccd4d75b09d19'
+          target = pathlib.Path('website/games/nelinka/releases') / commit[:12]
+          assert not target.exists(), 'Release already exists'
+          with tarfile.open('nelinka-web.tar.gz') as archive:
+              for member in archive.getmembers():
+                  path = pathlib.PurePosixPath(member.name)
+                  assert not path.is_absolute() and '..' not in path.parts
+                  assert member.isfile() or member.isdir(), 'Only ordinary files and directories allowed'
+              archive.extractall(target, filter='data')
+          manifest = json.loads((target / 'release.json').read_text())
+          assert manifest['commit'] == commit
+          assert manifest['repository'] == 'https://github.com/filipkunc/Nelinka'
+          files = {p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}
+          assert files == set(manifest['sha256']) | {'release.json'}
+          for name, expected in manifest['sha256'].items():
+              assert hashlib.sha256((target / name).read_bytes()).hexdigest() == expected, name
+          pin = pathlib.Path('website/public/nelinka')
+          assert pin.is_symlink()
+          pin.unlink()
+          pin.symlink_to('../games/nelinka/releases/' + commit[:12])
+          PY
+          cp importer/.github/nelinka-import/README.md website/games/nelinka/README.md
+      - name: Validate and commit website pin
+        working-directory: website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node games/nelinka/test/release.mjs
+          node games/nelinka/test/run.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add games/nelinka/releases/a613784c649c games/nelinka/README.md public/nelinka
+          git commit -m 'Deploy autumn and winter Nelinka levels'
+          git push origin HEAD:main
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
