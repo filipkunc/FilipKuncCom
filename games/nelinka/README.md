@@ -4,7 +4,7 @@ The current game at `/nelinka/` is a pinned WASM release from the independent
 [Nelinka repository](https://github.com/filipkunc/Nelinka). The player and workshop use wgpu with WebGPU/WebGL2 support. The website does not
 compile Rust and has no build/runtime dependency on a sibling checkout.
 
-- `releases/a613784c649c/`: immutable player, workshop, WASM, audio and credits.
+- `releases/655f56c19ad8/`: immutable player, workshop, WASM, audio and credits.
 - `release.json` inside that release identifies the source commit and SHA-256
   of each packaged file. `test/release.mjs` verifies the pin and every hash.
 - `public/nelinka` (at the website root) is a repository-relative symlink to the
@@ -32,7 +32,8 @@ The 2026-11-30 release adds **Podzimní přeháňka** (Autumn Shower) and
 **Stopy ve sněhu** (Tracks in the Snow). Open either from the workshop's **Level**
 menu and press **Tab** to play. The **Tileset** menu also applies Autumn night
 or Winter snow artwork, weather and Nelinka's seasonal outfit to authored levels.
-The five-chapter campaign and its existing progress remain unchanged.
+In the campaign, **Začátek** uses the winter tileset and **Poslední výprava**
+uses the autumn tileset with two leaf shelters.
 
 The remaining source below belongs to that preserved classic game.
 
