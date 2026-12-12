@@ -2,7 +2,7 @@
 title: "Nelinka, WebGPU and an NVIDIA driver bug"
 description: "I asked Astra to build a 2D game about my dachshund. Profiling the shadows in a cave led to a 45 ms pause on every 512th call to glDeleteSemaphoresEXT."
 pubDate: 2026-12-12
-draft: true
+draft: false
 tags: ["rust", "wasm", "webgpu", "perfetto", "game-development"]
 og:
   kind: screenshot
@@ -97,7 +97,7 @@ Move the slider to frame 21 and look at the running pose. Both front paws are on
 
 Astra made a 2D rig in Blender. I can now move a paw and see what happens to the rest of the leg. Blender fills in the movement between the twelve key poses. A small Python script reads the joint positions for all 24 frames. The whole stride still takes about 0.46 seconds.
 
-In my development build I hold down **Shift** and the right arrow to walk. As soon as I let go of **Shift** she runs.
+Hold down **Shift** and the right arrow to walk. Let go of **Shift** to run.
 
 ## How many copies of Neli do I need?
 
@@ -107,7 +107,7 @@ I was quite happy with the way Neli ran, so I asked Astra to use Blender for wal
   I put all three animals next to each other in the level editor. Watch what happens to the hedgehog's legs when Neli barks.
 </Clip>
 
-I can now press **F8** in the editor or during the game. There is also a checkbox next to the frame timings under **F10**. The version linked above still uses the old animations.
+I can now press **F8** in the editor or during the game. There is also a checkbox next to the frame timings under **F10**.
 
 If you go back to the example and move the slider, have a look at Neli's head. It moves up and down and tilts a bit, but it is the same drawing in all 24 frames. Why download it 24 times?
 
