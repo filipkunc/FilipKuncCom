@@ -4,16 +4,16 @@ The current game at `/nelinka/` is a pinned WASM release from the independent
 [Nelinka repository](https://github.com/filipkunc/Nelinka). The player and workshop use wgpu with WebGPU/WebGL2 support. The website does not
 compile Rust and has no build/runtime dependency on a sibling checkout.
 
-- `releases/655f56c19ad8/`: immutable player, workshop, WASM, audio and credits.
-- `release.json` inside that release identifies the source commit and SHA-256
-  of each packaged file. `test/release.mjs` verifies the pin and every hash.
-- `public/nelinka` (at the website root) is a repository-relative symlink to the
-  pinned release. Updates copy a newly built, committed Nelinka release here
-  and change that pin. Never link to a developer's sibling checkout.
+- `public/nelinka/` at the website root contains the packaged player, workshop,
+  WASM, audio and credits from Nelinka commit `57b86400ad90`.
+- Its `release.json` identifies the source commit and SHA-256 of every packaged
+  file. To upgrade, replace that directory with a fresh package and update the
+  commit pin in `games/nelinka/test/release.mjs`. Run `npm run test:nelinka`.
+- Earlier packages remain in `games/nelinka/releases/`.
 - The former JavaScript game remains at `/nelinka-classic/`, including its old
   saved progress and the calm rescue mode. New campaign saves are separate.
 
-The current campaign is **První tlapky → Za vodou → Skoky → Začátek → Poslední výprava**. It uses `nelinka-campaign-v5` saves and preserves earlier campaign saves. The finale has been reworked, Burrow remains available in the workshop, and activated checkpoints show a gold leaf emblem on the teal flag.
+The campaign opens in Czech. Choose **English** in the menu or while paused. The current campaign is **První tlapky → Za vodou → Skoky → Začátek → Poslední výprava**. It uses `nelinka-campaign-v5` saves and preserves earlier campaign saves. The finale has been reworked, Burrow remains available in the workshop, and activated checkpoints show a gold leaf emblem on the teal flag.
 
 The 2026-11-01 campaign export update adds four platforms and a treat to Skoky,
 and adjusts its waterfall, stepping stones and treat positions. Existing progress

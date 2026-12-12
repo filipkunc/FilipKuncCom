@@ -2,12 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readlink, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-const target = await readlink('public/nelinka');
-assert.match(target, /^\.\.\/games\/nelinka\/releases\/[a-f0-9]{12}$/);
-const root = resolve('public', target);
+const root = resolve('public/nelinka');
 const manifest = JSON.parse(await readFile(join(root, 'release.json'), 'utf8'));
 assert.equal(manifest.repository, 'https://github.com/filipkunc/Nelinka');
-assert.ok(target.endsWith(manifest.commit.slice(0,12)));
+assert.equal(manifest.commit, '57b86400ad908cd5acc842595cd287442389bee2');
 assert.equal(manifest.chapters.length, 5);
 for (const [name, hash] of Object.entries(manifest.sha256)) {
   assert.ok(!name.startsWith('/') && !name.split('/').includes('..'));
