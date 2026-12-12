@@ -1,0 +1,34 @@
+---
+title: "Nelinka"
+description: "How I used ChatGPT to build a 2D platformer from scratch with my dachshund Neli as the main character."
+pubDate: 2026-12-12
+draft: false
+tags: ["rust", "wasm", "wgpu", "game-development"]
+og:
+  kind: screenshot
+  src: first-pawprints.png
+---
+
+I wanted to make a 2D platformer where you play as my dog. I have a rough-haired dachshund called Neli. I used her as a reference for the graphics and asked ChatGPT to build the game from scratch.
+
+One of the problems was getting the length of the legs right. In the first version she looked more like a terrier. At one point the instructions to ChatGPT were to shorten all four legs by about 45% and make the body 15% longer.
+
+[![Nelinka jumping towards a duckling in the first level.](./first-pawprints.png)](/nelinka)
+
+ChatGPT wrote the [first version of Nelinka](/nelinka-classic/) in JavaScript. Later on we rewrote the game in Rust and added a level editor. The first Rust version used Macroquad for rendering and we later switched to wgpu. I can run the game and the editor as a native application or compile the same code to WebAssembly and run it here on my website.
+
+One of the bugs in the browser version was that if you pressed the space bar fast enough Nelinka would not jump. If you managed to press and release the key between two frames, by the time the game checked the keyboard state the key was already up. The same thing happened with barking. We fixed it by keeping track of the key press until the next simulation step. So now I have an automated test which presses and releases E between two frames and checks that the dog barked exactly once.
+
+You can play [Nelinka](/nelinka) here. There are five levels. In each of them you have to find a key, rescue the ducklings and get back to the doghouse. The game is in Czech, which I quite like, so I left it as the default and added an option to switch to English. It works on a phone too.
+
+## Level editor
+
+When working on a platformer I want to be able to move a platform a little bit and immediately see if I can still jump on it.
+
+[![Nelinka level editor with a wooden branch above Neli.](./workshop.png)](/nelinka/workshop.html)
+
+For example, the branch in the screenshot is a line segment with a thickness. I can move either end of it with the mouse and the same line segment is used for collision detection and rendering.
+
+Pressing Tab starts the game on a copy of the level. Pressing Tab again brings me back to the editor. I can move one end of the branch, play through half of the level, go back to the editor and Ctrl+Z will still undo that last mouse drag.
+
+You can try the [level editor](/nelinka/workshop.html) here. Levels are saved locally in the browser and can be exported to JSON.

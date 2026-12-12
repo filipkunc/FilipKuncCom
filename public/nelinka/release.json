@@ -1,0 +1,72 @@
+{
+  "repository": "https://github.com/filipkunc/Nelinka",
+  "commit": "57b86400ad908cd5acc842595cd287442389bee2",
+  "chapters": [
+    {
+      "id": "uvod",
+      "title": "První tlapky",
+      "subtitle": "Po známé pěšině",
+      "description": "Mírné stráně, tajná cesta pod kopcem a první výprava do korun."
+    },
+    {
+      "id": "voda",
+      "title": "Za vodou",
+      "subtitle": "Přes potok do výšek",
+      "description": "Najdi klíč mezi větvemi, probuď květiny a překonej vodní cestu."
+    },
+    {
+      "id": "skoky",
+      "title": "Skoky",
+      "subtitle": "Vzhůru do výšek",
+      "description": "Skákej přes vodu, využij houby a výtahy a zachraň kachňátko."
+    },
+    {
+      "id": "zacatek",
+      "title": "Začátek",
+      "subtitle": "Cesta zpátky domů",
+      "description": "Najdi klíč, zachraň tři kachňátka a vrať se k domečku."
+    },
+    {
+      "id": "posledni",
+      "title": "Poslední výprava",
+      "subtitle": "Ještě jedno dobrodružství",
+      "description": "Překonej vodu a výškové překážky a doveď tři kachňátka domů."
+    }
+  ],
+  "sha256": {
+    "AUDIO.txt": "2d1ffc52cd29b7b433e358d9ee068e5302bd9ac5f2b76f135c8787e78bf34536",
+    "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+    "LICENSE-MIT": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397",
+    "THIRD_PARTY.md": "52e07642ddf10a5559682c64aeadc441fd01b7f8a996ac1a3191be52ec38ea18",
+    "credits/AUTUMN-PROVENANCE.txt": "8e27b41f262ca27eb6a1ab8cbcfac80e4198b6bcb54b1a6c5ea13261e4695df5",
+    "credits/CREDITS.md": "1ab776f579bcd22dd32c9b889b95ccfcdc6624713e2d1cb207ebb3c0647bc80d",
+    "credits/LEVELS.md": "9af55ec0fd8c789730d03d7d565c8c2b9a56da710ece8a390ab20416d55d6f98",
+    "credits/MEADOW-CAVE-VINES-PROVENANCE.txt": "dcd10435ffaac454474bac402932df80fb2cc2fe6c5242fe49cc09bc0e1d136e",
+    "credits/MEADOW-CREATURE-WALKS-PROVENANCE.txt": "79a6bb9bf3e3f77f53da90759c7d4524f1c7cd40b7459e13886ae7b480eda67e",
+    "credits/MEADOW-FINISH-PROVENANCE.txt": "1239200813258357b913ec104ff6c8437aa352fe65a1225442392c55f805ca42",
+    "credits/MEADOW-OBJECTS-V2-PROVENANCE.txt": "176cbdd370edba5182be39f6ab9a28f044a196375be8e6cfc1cf9af5a3095e14",
+    "credits/MEADOW-PROVENANCE.txt": "9d68ec7a404cbe4be43a2d0328c779ff69e795b3dff05ede4e40d74775975404",
+    "credits/NotoSans-LICENSE.txt": "e51d69f5e43cacd83ab6e5f3f1a47005380ae08b6d108d444be49e786d127458",
+    "credits/OBJECTS-PROVENANCE.txt": "098b760fc747d21998118cc6ad31c9d62d0749b410ddfb9789308ea5c934f497",
+    "credits/PROVENANCE.txt": "5b5942b87ee3d48d3fe0efe559f8190cb454c7bd5126b2d0a27cd587b9dcf337",
+    "credits/WALK-V3-PROVENANCE.txt": "07c76a4665a0c362f506d3111460ef12a8e781ce21f7cde0322f846664d515c1",
+    "credits/WINTER-PROVENANCE.txt": "49c86081a29e22b78a77aa57577927720e1141c60b747469b00fe21f1ef9e2c5",
+    "credits/audio/KENNEY-LICENSE.txt": "b49aa9c56b04528b95913de13e506a0f7c5e807b9925db9bfef86af1f91120db",
+    "credits/audio/sources.json": "9a599b1d96fa0beb17d65c64bbf491fbabcf2451d687602f57a2e4077c458ecc",
+    "index.html": "047ed212a65245b8ebb0a056fd35cbe928385e080d82e6c1e2fda182451c9a31",
+    "loader.js": "925ae7c6973d0ef67fdbeeec918ed1d4edc1e60ac4a543f3e202d807c18c411d",
+    "meadow-objects-v2.png": "f999ad0b116f9949765447020933e692504384790f279fd74cd728398b8ca288",
+    "nelinka-actions.png": "8bae0b61e27aff4e3b902d709e9ac27f4333929a339f314ab7bfbe3245a8bcdc",
+    "nelinka-bark.wav": "5a0eeb57e1905b4f7acdaec5a2d50c90ac34f85a42e911bca1b327bd7a3dd0ad",
+    "nelinka.js": "6b41e0578d7a0237728d7639b8cd2fe5b33f76b5a35072391b477badead8b9b9",
+    "nelinka_bg.wasm": "a085d2e49b7d52ef6c68eb35e18895cb42fdb2df6911fdb2f7ca9f2aaf5e3751",
+    "nelinka_bg.wasm.gz": "3faa53beacbca9a6fad0e5ba9c344dbede932cf50a83cd2e78f7384c3712fda9",
+    "player.css": "c112601c39456d8d16b59d15145089508ac9cf3fca76699a84f2616b9cb1b9fc",
+    "player.js": "4896667d98470668a7cfb78620ffc2045ebd358f62eb727e11ee20ce3a787abb",
+    "shared.css": "fa8b60169e6ce5335b4952efd2a672ee110d0cacea511609fd4e8b582c558616",
+    "snippets/nelinka-da87fb703e3d76fd/inline0.js": "497142c268250fcec14cde4f8f37a7824c14899b32704d0d6ce175ac667a4580",
+    "snippets/nelinka-da87fb703e3d76fd/inline1.js": "ef904c9a83c35a9ea23403115e3c62a2896f43cd642927f4731c8e8886dd9349",
+    "storage.js": "1fef40db39fc51e63588167965e87aafe987d4a9397e8c65367d60cae758cf44",
+    "workshop.html": "6ae8f575184021358fb324bb4adb19e1aac5289d68c2ea9de5a4eeb0ca04e441"
+  }
+}
