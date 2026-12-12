@@ -1,0 +1,140 @@
+---
+import { getImage } from 'astro:assets';
+import atlas from './nelinka-walk-v4.png';
+const sheet = await getImage({src: atlas, format: 'webp', quality: 92});
+---
+<figure id="walk" class="walk">
+  <div class="poses">
+    {[0,1].map(i=><div>
+      <span role="img" aria-label={i ? 'Neli pushing off with both hind legs' : 'Neli walking with her head up'} style={{backgroundImage:'url('+sheet.src+')'}}><canvas width="912" height="456" hidden aria-hidden="true"></canvas></span>
+      {i ? 'Running' : 'Walking'}
+    </div>)}
+  </div>
+  <div class="controls">
+    <button type="button">Play</button>
+    <select aria-label="Playback speed"><option value="1">Game speed</option><option value="2">Half speed</option><option value="4">Quarter speed</option></select>
+    <input type="range" min="1" max="24" value="1" aria-label="Running frame, drag to compare both poses"/>
+    <output aria-live="off">1 / 24</output>
+  </div>
+  <label><input type="checkbox" checked/> Show bones and paw controls</label>
+</figure>
+<script>
+  import walk from './walk-joints.json';
+  import run from './bound-joints.json';
+  const joints = [walk, run];
+
+  function chain(ctx: CanvasRenderingContext2D, points: number[][], color: string) {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#372019';
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    for (const [x, y] of points) {
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = '#372019';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  for (const figure of document.querySelectorAll<HTMLElement>('.walk')) {
+    const button = figure.querySelector('button')!;
+    const range = figure.querySelector<HTMLInputElement>('input[type=range]')!;
+    const show = figure.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    const canvases = Array.from(figure.querySelectorAll('canvas'));
+    const contexts = canvases.map(canvas => {
+      const ctx = canvas.getContext('2d')!;
+      ctx.scale(2, 2);
+      return ctx;
+    });
+    show.onchange = draw;
+    const output = figure.querySelector('output')!;
+    const speed = figure.querySelector('select')!;
+    const poses = figure.querySelectorAll<HTMLElement>('.poses span');
+    // Stride length divided by speed, as in the two game gaits.
+    const counts = [8, 24];
+    const periods = [42 / (285 * .25), 132 / 285];
+    let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let visible = false;
+    let timer = 0;
+    let phase = [0, 0];
+    function draw() {
+      poses.forEach((pose, gait) => {
+        const i = Math.floor(phase[gait]);
+        pose.style.setProperty('--x', (i % 4) * 100 / 3 + '%');
+        pose.style.setProperty('--y', (2 * gait + Math.floor(i / 4)) * 256 * 100 / (2048 - 228) + '%');
+        canvases[gait].hidden = !show.checked;
+        if (!show.checked) return;
+        const {body, ear, legs, controls} = joints[gait][i];
+        const ctx = contexts[gait];
+        ctx.clearRect(0, 0, 456, 228);
+        ctx.fillStyle = '#967254';
+        ctx.fillRect(14, 224, 428, 2);
+        chain(ctx, legs[2], '#ffb169');
+        chain(ctx, legs[3], '#ffb169');
+        chain(ctx, body, '#fff3b9');
+        chain(ctx, ear, '#fff3b9');
+        chain(ctx, legs[0], '#67fce2');
+        chain(ctx, legs[1], '#67fce2');
+        for (const [[x,y],[u,v]] of controls) {
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate(Math.atan2(v-y,u-x));
+          ctx.strokeStyle = '#372019';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(-7,-7,Math.hypot(u-x,v-y)+14,14);
+          ctx.strokeStyle = '#ff99cf';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-7,-7,Math.hypot(u-x,v-y)+14,14);
+          ctx.restore();
+        }
+      });
+      range.valueAsNumber = Math.floor(phase[1]) + 1;
+      output.value = range.value + ' / 24';
+    }
+    function update() {
+      cancelAnimationFrame(timer);
+      button.textContent = playing ? 'Pause' : 'Play';
+      if (!playing || !visible) return;
+      let previous = performance.now();
+      function animate(now: number) {
+        const elapsed = Math.max(0, now - previous) / (1000 * Number(speed.value));
+        previous = now;
+        phase = phase.map((f, i) => (f + counts[i] * elapsed / periods[i]) % counts[i]);
+        draw();
+        timer = requestAnimationFrame(animate);
+      }
+      timer = requestAnimationFrame(animate);
+    }
+    button.onclick = () => { playing = !playing; update(); };
+    range.oninput = () => { playing = false; phase = counts.map(count => (range.valueAsNumber - 1) * count / 24); update(); draw(); };
+    speed.onchange = update;
+    draw();
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    }).observe(figure);
+  }
+</script>
+<style>
+  .walk { margin:1.5rem 0; font-size:.85rem }
+  .poses,.controls { display:flex; align-items:center; gap:1rem }
+  .poses { background:#f7efdf; color:#43301e; padding:.75rem; border-radius:6px; text-align:center }
+  .poses div { flex:1 }
+  .poses span { display:block; aspect-ratio:456/228; background-size:400% auto; background-position:var(--x,0%) var(--y,0%); background-repeat:no-repeat; margin:0 auto .3rem; max-width:290px }
+  .controls { margin-top:.5rem }
+  button,select { background:var(--bg); color:var(--fg); border:1px solid var(--muted); border-radius:5px; font:inherit; padding:.5rem; cursor:pointer }
+  button { width:5rem }
+  label { display:flex; align-items:center; gap:.3rem; cursor:pointer; margin-top:.5rem }
+  canvas[hidden] { display:none }
+  canvas { width:100%; height:100%; vertical-align:top }
+  input[type=range] { flex:1; min-width:0; accent-color:var(--accent); cursor:pointer }
+  @media(max-width:520px) { .controls { flex-wrap:wrap; gap:.5rem } input[type=range] { order:4; flex:1 0 100% } output { margin-left:auto } }
+  output { font-variant-numeric:tabular-nums }
+</style>

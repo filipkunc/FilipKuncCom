@@ -1,0 +1,29 @@
+---
+interface Props { src: string; poster: string; label: string; height?: number }
+const {src, poster, label, height = 666} = Astro.props;
+---
+<figure class="media">
+  <video data-nelinka controls muted loop playsinline preload="none" width="1184" height={height} poster={poster} aria-label={label}>
+    <source src={src} type="video/webm"/>
+    <a href={src}>Download the gameplay clip</a>
+  </video>
+  <figcaption><slot /></figcaption>
+</figure>
+<script>
+  // Start once when the clip first comes into view. Respect a manual pause.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const video = entry.target as HTMLVideoElement;
+        if (entry.isIntersecting) {
+          observer.unobserve(video);
+          if (video.currentTime === 0) video.play().catch(() => {});
+        }
+      }
+    }, {threshold: 0.3});
+    document.querySelectorAll('video[data-nelinka]').forEach(v => observer.observe(v));
+  }
+</script>
+<style>
+  figcaption :global(p) { margin: 0 }
+</style>
