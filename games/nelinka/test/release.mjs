@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 const root = resolve('public/nelinka');
 const manifest = JSON.parse(await readFile(join(root, 'release.json'), 'utf8'));
 assert.equal(manifest.repository, 'https://github.com/filipkunc/Nelinka');
-assert.equal(manifest.commit, '04ab18b75a56d7dcfa7d23f083b04944c29c7d3d');
+assert.equal(manifest.commit, 'bacbbd3c68f916d0b1dde3224e191907028a04ce');
 assert.equal(manifest.chapters.length, 5);
 for (const [name, hash] of Object.entries(manifest.sha256)) {
   assert.ok(!name.startsWith('/') && !name.split('/').includes('..'));
