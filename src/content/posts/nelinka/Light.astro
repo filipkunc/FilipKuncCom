@@ -1,0 +1,207 @@
+<figure id="lamp">
+  <div class="scene">
+    <div class="diagram">
+      <canvas width="1040" height="760" role="img" aria-label="Move the lamp above Neli and the rock ledge"></canvas>
+      <span class="source" aria-hidden="true">L</span>
+      <span class="point" aria-hidden="true">P</span>
+    </div>
+    <div class="legend"><span><em>L</em> Lamp</span><span><em>P</em> Wall <output></output></span></div>
+    <label>Lamp position <input type="range" min="32" max="488" value="268"/></label>
+    <div class="options">
+      <div role="radiogroup" aria-label="Shadow edges">
+        <label><input type="radio" name="edges" value="hard"/> Hard</label>
+        <label><input type="radio" name="edges" value="soft" checked/> Soft</label>
+      </div>
+      <label><input type="checkbox"/> Show shadow triangles</label>
+    </div>
+  </div>
+  <div><b>1</b> Shadow mask <small>512 × 512</small>
+    <div class="diagram">
+      <canvas width="512" height="512" role="img" aria-label="White where the lamp is blocked"></canvas>
+      <span class="source" aria-hidden="true">L</span>
+      <span class="point" aria-hidden="true">P</span>
+    </div>
+  </div>
+  <div><b>2</b> Light strength <small>256 × 256</small>
+    <div class="diagram">
+      <canvas width="256" height="256" role="img" aria-label="Brighter where more light reaches the scene"></canvas>
+      <span class="source" aria-hidden="true">L</span>
+      <span class="point" aria-hidden="true">P</span>
+    </div>
+  </div>
+</figure>
+<script>
+  import { loadRig } from './rig';
+  import { loadLamp, gpuResolver, cpuResolver } from './lamp';
+  const figure = document.querySelector<HTMLElement>('#lamp')!;
+  const status = figure.querySelector('output')!;
+  const [canvas, mask, light] = figure.querySelectorAll('canvas');
+  const [slider, hard, soft, overlay] = figure.querySelectorAll('input');
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(2, 2);
+
+  type Point = [number, number];
+  function outline(points: Point[]) {
+    const path = new Path2D();
+    for (const [x,y] of points) path.lineTo(x,y);
+    path.closePath();
+    return path;
+  }
+
+  const tint = document.createElement('canvas');
+  tint.width = tint.height = 256;
+  async function start() {
+    const [project, puppy] = await Promise.all([loadLamp(), loadRig()]);
+    const dog = document.createElement('canvas');
+    dog.width = 456;
+    dog.height = 228;
+    dog.getContext('2d')!.drawImage(puppy(10),0,0);
+    let resolve = cpuResolver;
+    function draw() {
+      const {x, lampY, radius, triangles, neli, ledge} = project(slider.valueAsNumber);
+      const coverage = mask.getContext('2d')!;
+      coverage.fillStyle = 'black';
+      coverage.fillRect(0,0,512,512);
+      coverage.save();
+      coverage.scale(256/radius, 256/radius);
+      coverage.translate(radius-x,radius-lampY);
+      // Fill the union in one operation to avoid antialiasing seams.
+      const union = new Path2D();
+      for (const triangle of triangles) union.addPath(outline(triangle));
+      coverage.fillStyle = 'white';
+      coverage.fill(union);
+      // A single world point, shown in the scene and both lamp-local textures.
+      const px = 220, py = 254;
+      const u = .5 + (px-x)/(2*radius), v = .5 + (py-lampY)/(2*radius);
+      figure.style.setProperty('--lamp-x', 100*x/520 + '%');
+      figure.style.setProperty('--lamp-y', 100*lampY/380 + '%');
+      figure.style.setProperty('--wall-x', 100*px/520 + '%');
+      figure.style.setProperty('--wall-y', 100*py/380 + '%');
+      figure.style.setProperty('--u', 100*u + '%');
+      figure.style.setProperty('--v', 100*v + '%');
+      const blocked = coverage.isPointInPath(union, u*mask.width, v*mask.height);
+      const state = blocked ? 'in shadow' : 'in light';
+      if (status.value !== state) status.value = state;
+      coverage.restore();
+      if (hard.checked) cpuResolver(mask, light, tint, false);
+      else resolve(mask, light, tint);
+
+      ctx.fillStyle = '#242331';
+      ctx.fillRect(0,0,520,380);
+      ctx.fillStyle = '#302e40';
+      ctx.fill(outline([[0,205],[55,138],[77,155],[130,48],[189,204],[341,114],[388,145],[459,60],[520,133],[520,380],[0,380]]));
+      ctx.fillStyle = '#39374a';
+      ctx.fill(outline([[0,310],[111,245],[208,297],[345,151],[520,319],[520,380],[0,380]]));
+      ctx.fillStyle = '#595266';
+      ctx.fill(outline(ledge));
+      ctx.fillStyle = '#817282';
+      ctx.fill(outline([[310,220],[520,185],[520,199],[311,234]]));
+      ctx.drawImage(dog,163,148,114,57);
+      ctx.drawImage(tint,x-radius,lampY-radius,2*radius,2*radius);
+
+      if (overlay.checked) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#91e6ec';
+        for (const triangle of triangles) ctx.stroke(outline(triangle));
+        ctx.setLineDash([4,5]);
+        for (const points of [neli, ledge]) {
+          for (const [px,py] of points) {
+            ctx.beginPath();
+            ctx.moveTo(x,lampY);
+            ctx.lineTo(px,py);
+            ctx.stroke();
+          }
+        }
+        ctx.setLineDash([]);
+        ctx.strokeStyle = ctx.fillStyle = '#fff2bd';
+        for (const points of [neli, ledge]) {
+          ctx.stroke(outline(points));
+          for (const [px,py] of points) {
+            ctx.beginPath();
+            ctx.arc(px,py,3,0,2*Math.PI);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.fillStyle = '#271e27';
+      ctx.fillRect(x-2,0,4,lampY);
+      ctx.fillRect(x-14,lampY-19,28,38);
+      ctx.fillStyle = '#ffc465';
+      ctx.fillRect(x-10,lampY-13,20,26);
+      ctx.fillStyle = '#fff7c0';
+      ctx.fillRect(x-6,lampY-11,12,22);
+      ctx.fillStyle = '#271e27';
+      ctx.fillRect(x-18,lampY-19,36,5);
+      ctx.fillRect(x-18,lampY+14,36,5);
+    }
+    slider.oninput = hard.onchange = soft.onchange = overlay.onchange = draw;
+    function move(event: PointerEvent) {
+      const rect = canvas.getBoundingClientRect();
+      slider.valueAsNumber = Math.round((event.clientX - rect.left)*520/rect.width);
+      draw();
+    }
+    canvas.onpointerdown = event => {
+      canvas.setPointerCapture(event.pointerId);
+      move(event);
+    };
+    canvas.onpointermove = event => {
+      if (canvas.hasPointerCapture(event.pointerId)) move(event);
+    };
+    function fallback() {
+      resolve = cpuResolver;
+      figure.dataset.renderer = 'cpu';
+      draw();
+    }
+    fallback();
+    try {
+      const gpu = await gpuResolver(fallback);
+      if (gpu) {
+        resolve = gpu;
+        figure.dataset.renderer = 'webgpu';
+        draw();
+      }
+    } catch {
+      fallback();
+    }
+  }
+  start().catch(() => {
+    figure.textContent = 'The lighting diagram could not load. It requires WebAssembly and WebGL 2.';
+  });
+</script>
+<style>
+  #lamp { margin:1.5rem 0; display:grid; grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr); gap:.8rem 1rem; font-size:.86rem; line-height:1.5 }
+  .scene { grid-row:span 2; align-self:center }
+  canvas { display:block; width:100%; height:auto; border-radius:5px; margin:.25rem 0 0 }
+  .diagram { position:relative }
+  .source,.point {
+    position:absolute; pointer-events:none; color:#ffda91;
+    font:italic bold 16px/1 Georgia,serif; text-align:center;
+    text-shadow:0 1px 2px #12101d,0 -1px 2px #12101d,1px 0 2px #12101d,-1px 0 2px #12101d;
+    width:1em; transform:translate(-50%, -50%); top:50%; left:50%; padding-bottom:1.9em;
+  }
+  .point { left:var(--u); top:var(--v); color:#90e5ed; padding:0 0 0 2em }
+  .source::before,.point::before {
+    content:""; position:absolute; width:8px; height:8px; border:2px solid currentColor;
+    border-radius:50%; box-shadow:0 0 0 1px #14141f,inset 0 0 0 1px #14141f;
+    top:50%; left:50%; transform:translate(-50%,-50%);
+  }
+  .scene .point { left:var(--wall-x); top:var(--wall-y) }
+  .scene .source { left:var(--lamp-x); top:var(--lamp-y); padding-bottom:3.6em }
+  .scene .source::before { display:none }
+  .legend { display:flex; justify-content:space-between; margin-top:.4rem }
+  .legend em { font:bold italic 1rem Georgia,serif; margin-right:.15em }
+  b { font-size:.8rem; border:1px solid currentColor; border-radius:50%; display:inline-grid; place-items:center; width:1.35em; height:1.35em }
+  .scene canvas { cursor:ew-resize; touch-action:pan-y }
+  small { opacity:.8; white-space:nowrap; margin-left:.2rem }
+  label { display:flex; gap:.5rem; align-items:center; margin-top:.65rem; cursor:pointer }
+  .options, [role=radiogroup] { display:flex; flex-wrap:wrap; column-gap:1rem }
+  .options { justify-content:space-between }
+  input { accent-color:#a3431b; cursor:pointer; margin:0 }
+  input[type=range] { flex:1; min-width:0 }
+  @media(max-width:620px) {
+    #lamp { grid-template-columns:1fr 1fr; gap:.8rem; font-size:.8rem }
+    .scene { grid-column:span 2 }
+    small { display:block; margin-left:1.6rem }
+  }
+</style>

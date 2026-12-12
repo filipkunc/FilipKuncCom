@@ -15,15 +15,20 @@ import sqlUrl from './code/webgpu-gl-calls.sql?url';
 
 import Clip from './Clip.astro';
 import Deletions from './Deletions.astro';
+import CodeFile from '../../../components/CodeFile.astro';
+import shader from './light.wgsl?raw';
+import Samples from './Samples.astro';
+import Edge from './Edge.astro';
+import Light from './Light.astro';
+import puppySource from './puppy.wgsl?raw';
 import Walk from './Walk.astro';
-import bones from './bones.webm';
-import bonesPoster from './bones-poster.jpg';
 import snow from './snow.webm';
 import cave from './cave.webm';
 import snowPoster from './snow-poster.jpg';
 import cavePoster from './cave-poster.jpg';
 
-I have an NVIDIA GeForce RTX 5070 Ti and I was having performance problems drawing one dachshund. The game uses WebGPU. The pause turned out to be in an OpenGL function, `glDeleteSemaphoresEXT`, every 512th time it was called.
+I wanted to make a 2D platformer with my rough-haired dachshund Neli as the main character. I asked Astra to build it from scratch. The [first version](/nelinka-classic/) was in JavaScript.
+Later I asked it to rewrite the game in Rust and add a level editor. It runs natively and in the browser via WebAssembly and wgpu.
 
 <Clip src={snow} poster={snowPoster.src} label="Neli follows the duckling tracks under the wooden bridge in the snow.">
   <em>Stopy ve sněhu</em> (Tracks in the Snow). I gave Astra photos and videos from my winter walks with Neli. Even the pink coat made it into the game.
@@ -31,21 +36,58 @@ I have an NVIDIA GeForce RTX 5070 Ti and I was having performance problems drawi
 
 [Play Nelinka](/nelinka) · [Level editor](/nelinka/workshop.html) · [Source code](https://github.com/filipkunc/Nelinka)
 
-I wanted to make a 2D platformer with my rough-haired dachshund Neli as the main character. I asked Astra to build it from scratch. The [first version](/nelinka-classic/) was in JavaScript. Later I asked it to rewrite the game in Rust and add a level editor. It runs natively and in the browser via WebAssembly and wgpu.
-
 ## Lights and shadows
 
 <Clip src={cave} poster={cavePoster.src} label="The lamp moves past a bee in the cave, then Neli runs under it.">
   Watch the shadow of the bee as the lamp moves in the editor. Pressing Tab starts the game on a copy of the level.
 </Clip>
 
-For the terrain I already have the polygons used for collision detection. For Neli six points are enough. Here is the loop which projects the shadows for one lamp.
+### Where does the shadow start?
 
-<Excerpt source="src/content/posts/nelinka/code/lighting.rs" lang="rust" label="src/lighting.rs › project" href="https://github.com/filipkunc/Nelinka/blob/57b86400ad908cd5acc842595cd287442389bee2/src/lighting.rs#L72-L87" />
+Put a lamp at *L* above a platform *AB*. Draw a line from *L* through *A* and another through *B*. Below the platform, everything between the two lines is in shadow.
 
-Subtracting the position of the lamp puts it at the origin. Now I can project both ends of an edge away from the lamp by multiplying them by the same number. The closer the edge is to the lamp, the larger that number has to be to get the far edge outside the texture.
+<Edge />
 
-The triangles go into a 512 × 512 mask per lamp. Overlapping shadows just write the same value twice. A second pass blurs the mask and produces a 256 × 256 light texture. If nothing moves near the lamp, the renderer reuses it.
+I measure both ends of the platform from the lamp. That gives me two vectors, `a = A − L` and `b = B − L`. Multiplying them by the same number gives me the far ends of the shadow, *A′* and *B′*. The dashed diagonal divides it into two triangles, *T₁* and *T₂*.
+
+The closer the lamp gets to the platform, the smaller the perpendicular distance *d* becomes. That’s `distance` in the code. I increase `scale` so the far edge reaches beyond the lamp’s square texture. Clipping the shadow to that square can add a corner, so I use a loop to draw the triangles.
+
+<Excerpt source="src/content/posts/nelinka/code/lighting.rs" lang="rust" label="src/lighting.rs › project" href="https://github.com/filipkunc/Nelinka/blob/04ab18b75a56/src/lighting.rs#L82-L86" />
+
+### What does one lamp add?
+
+Keep an eye on *P*, a spot on the cave wall. Drag the lamp *L* all the way to the left. When Neli’s shadow moves off *P*, the wall lights up.
+
+<Light />
+
+The wall stays put in the game. In the two textures the lamp is always in the centre, so it’s *P* that moves.
+
+1. **Shadow mask.** When Neli blocks the light, *P* is white. Where her shadow overlaps the ledge’s shadow, I just paint a white pixel white again.
+2. **Light strength.** The same spot is black. The lamp adds no light there, so you see the original colour of the wall.
+
+Turn on **Show shadow triangles** to see the edges I used. For the ledge I already have the collision polygon. For Neli I fit an outline around each animation frame when I export it. The diagram runs the game’s Rust projection code compiled to WebAssembly.
+
+<Excerpt source="src/content/posts/nelinka/code/mask.rs" lang="rust" label="src/render/lighting.rs › draw" href="https://github.com/filipkunc/Nelinka/blob/04ab18b75a56/src/render/lighting.rs#L61-L64" />
+
+I tint the light orange and draw it over the cave. If the lamp and the objects casting shadows stay put, I can reuse the same texture.
+
+### Why is the edge soft?
+
+Switch between **Hard** and **Soft** in the [lamp demo](#lamp). The edge under Neli’s paws changes, but the mask stays exactly the same.
+
+For a hard edge I look at one spot in the mask. For a soft edge I also look around it. Here’s a magnified example. The orange borders mark samples in shadow. The grey inside each square shows how much light gets through.
+
+<Samples />
+
+Find the centre square at `(0, 0)`. The left column, `x = −1`, blocks a quarter of its light. Click the centre. It blocks another quarter all by itself.
+
+The row and column labels are the shader’s `y` and `x` offsets. The numbers inside the squares are the weights for the centre pixel. I add up the ones with orange borders and divide by 16, the sum of all nine. That gives me the fraction in shadow. Subtracting it from one gives me the fraction of light that gets through.
+
+<CodeFile code={shader.slice(shader.indexOf('@fragment')).trim()} lang="wgsl" filename="assets/shaders/light.wgsl › fs" href="https://github.com/filipkunc/Nelinka/blob/04ab18b75a56/assets/shaders/light.wgsl#L18-L30" />
+
+I left the area outside the grid clear. The grid shows just the blur. In the game, `falloff` also dims the light with distance.
+
+Scott Lembcke’s [2D Lighting Techniques](https://www.slembcke.net/blog/2DLightingTechniques/) gives a good overview of other ways to light a 2D game.
 
 ## Profiling Chromium with Perfetto
 
@@ -85,44 +127,21 @@ Astra found [a report on the NVIDIA developer forum](https://forums.developer.nv
 
 Previously I used Claude Opus and Sonnet for programming and Nano Banana for image generation. I started Nelinka with Astra 6.2 and now I use Astra 6.3 exclusively. I quite like being able to generate the graphics, write the code and test the game with the same model.
 
-I thought Neli's walk looked odd because it needed eight frames. It already had eight.
-
-I gave Astra a video of Neli sniffing around in the snow and then running off. In another one you can see her from the side walking towards a rope toy. After a few attempts I went back to the [JavaScript version](/nelinka-classic/). I liked the way she ran there much more.
-
-I asked Astra to add four more frames to the original eight. Frame 3 was particularly bad. If you went back and forth between frames 2 and 4 you could see Neli changing shape. At that point I suggested using Blender.
+I still preferred the way Neli ran in the [JavaScript version](/nelinka-classic/). She pushes off with both hind legs at once. So I suggested we try [Blender](https://github.com/filipkunc/Nelinka/blob/04ab18b75a56/art/nelinka/Bound.blend).
 
 <Walk />
 
-Move the slider to frame 21 and look at the running pose. Both front paws are on the ground and the hind legs are still in the air. I quite like how she pushes off with both hind legs. A bit like a cheetah, only clumsier.
+Drag either slider. Each long tick marks the end of one frame of the original run. Watch the ground under Neli on the right. I use the bones in her paws to place the little shadows. At frame 11 all four paws are in the air. By frame 20 she’s landed on her front paws.
 
-Astra made a 2D rig in Blender. I can now move a paw and see what happens to the rest of the leg. Blender fills in the movement between the twelve key poses. A small Python script reads the joint positions for all 24 frames. The whole stride still takes about 0.46 seconds.
+Turn on **Show Blender mesh** and turn off **Show bones**. In Blender each piece follows one bone. The two big rectangles hold the body and the ear. Most of each rectangle is transparent, so the corners can swing out of view. The smaller pieces show me how the legs bend.
 
-Hold down **Shift** and the right arrow to walk. Let go of **Shift** to run.
+I used to have Rust draw all 34 poses into two sprite sheets when the game started. Now I send the painted parts and the positions of the joints to the GPU. As Neli runs, the distance she travels tells me which pose to use.
 
-## How many copies of Neli do I need?
+Watch the front leg pass in front of Neli’s chest. The order of these lines is the order I paint her in. First the two legs on the far side, then the body and ear, then the two legs closest to us.
 
-I was quite happy with the way Neli ran, so I asked Astra to use Blender for walking and jumping as well. And while we were at it, for the ducklings and hedgehogs too. I wanted to be able to see the bones in the game just as I could in the example above.
+<CodeFile code={puppySource.slice(puppySource.indexOf('var color = limb'), puppySource.lastIndexOf('return vec4f')).trim().replaceAll('\n    ', '\n')} lang="wgsl" filename="assets/shaders/puppy.wgsl › puppy" />
 
-<Clip src={bones} poster={bonesPoster.src} height={420} label="Neli walks up to a hedgehog and a duckling. The bones appear, Neli barks and the hedgehog curls up.">
-  I put all three animals next to each other in the level editor. Watch what happens to the hedgehog's legs when Neli barks.
-</Clip>
-
-I can now press **F8** in the editor or during the game. There is also a checkbox next to the frame timings under **F10**.
-
-If you go back to the example and move the slider, have a look at Neli's head. It moves up and down and tilts a bit, but it is the same drawing in all 24 frames. Why download it 24 times?
-
-I used to run a Rust program to draw the frames into a PNG and then include the PNG in the WebAssembly binary. Now the same code runs once when the game starts. It gets one drawing of Neli's body, an ear, a bit of fur for the legs and the joint positions. For the duckling and the hedgehog I can draw the individual pieces directly. When the hedgehog goes to sleep I only need one piece.
-
-| File | Before | After |
-| --- | ---: | ---: |
-| `nelinka_bg.wasm.gz` | 27.24 MB | 20.55 MB |
-| Neli in the main menu | 856 kB | 31 kB |
-
-That saved 6.69 MB just in the compressed WebAssembly file. I was also downloading a whole sheet of poses to put a little picture of Neli next to the title.
-
-Astra compared all 24 frames of the run before and after the change. They were identical down to the last pixel.
-
-For some problems it was easier to show Astra my gameplay than to describe what was wrong. It could then change the code, start the game in a browser and try it itself. I now have an automated test which presses and releases E between two frames and checks that the dog barked exactly once.
+The game shader draws the legs around the joints, so the little triangles you saw in Blender stay in Blender. For this page I use Naga to translate the same shader to WebGL 2. If WebGL is unavailable, Rust draws the selected pose here in WebAssembly.
 
 If you have a bit of time over Christmas, open the [level editor](/nelinka/workshop.html), select **Level → Stopy ve sněhu** and press **Tab**. The cave is under **Burrow adventure**. Czech is my mother tongue, so [the game](/nelinka) starts in Czech. I added an English version to make it easier for more people to play.
 
