@@ -1,34 +1,131 @@
 ---
-title: "Nelinka"
-description: "How I used ChatGPT to build a 2D platformer from scratch with my dachshund Neli as the main character."
+title: "Nelinka, WebGPU and an NVIDIA driver bug"
+description: "I asked Astra to build a 2D game about my dachshund. Profiling the shadows in a cave led to a 45 ms pause on every 512th call to glDeleteSemaphoresEXT."
 pubDate: 2026-12-12
 draft: false
-tags: ["rust", "wasm", "wgpu", "game-development"]
+tags: ["rust", "wasm", "webgpu", "perfetto", "game-development"]
 og:
   kind: screenshot
-  src: first-pawprints.png
+  src: winter.png
 ---
 
-I wanted to make a 2D platformer where you play as my dog. I have a rough-haired dachshund called Neli. I used her as a reference for the graphics and asked ChatGPT to build the game from scratch.
+import Profile from './Profile.astro';
+import Excerpt from '../../../components/Excerpt.astro';
+import sqlUrl from './code/webgpu-gl-calls.sql?url';
 
-One of the problems was getting the length of the legs right. In the first version she looked more like a terrier. At one point the instructions to ChatGPT were to shorten all four legs by about 45% and make the body 15% longer.
+import Clip from './Clip.astro';
+import Deletions from './Deletions.astro';
+import Walk from './Walk.astro';
+import bones from './bones.webm';
+import bonesPoster from './bones-poster.jpg';
+import snow from './snow.webm';
+import cave from './cave.webm';
+import snowPoster from './snow-poster.jpg';
+import cavePoster from './cave-poster.jpg';
 
-[![Nelinka jumping towards a duckling in the first level.](./first-pawprints.png)](/nelinka)
+I have an NVIDIA GeForce RTX 5070 Ti and I was having performance problems drawing one dachshund. The game uses WebGPU. The pause turned out to be in an OpenGL function, `glDeleteSemaphoresEXT`, every 512th time it was called.
 
-ChatGPT wrote the [first version of Nelinka](/nelinka-classic/) in JavaScript. Later on we rewrote the game in Rust and added a level editor. The first Rust version used Macroquad for rendering and we later switched to wgpu. I can run the game and the editor as a native application or compile the same code to WebAssembly and run it here on my website.
+<Clip src={snow} poster={snowPoster.src} label="Neli follows the duckling tracks under the wooden bridge in the snow.">
+  <em>Stopy ve sněhu</em> (Tracks in the Snow). I gave Astra photos and videos from my winter walks with Neli. Even the pink coat made it into the game.
+</Clip>
 
-One of the bugs in the browser version was that if you pressed the space bar fast enough Nelinka would not jump. If you managed to press and release the key between two frames, by the time the game checked the keyboard state the key was already up. The same thing happened with barking. We fixed it by keeping track of the key press until the next simulation step. So now I have an automated test which presses and releases E between two frames and checks that the dog barked exactly once.
+[Play Nelinka](/nelinka) · [Level editor](/nelinka/workshop.html) · [Source code](https://github.com/filipkunc/Nelinka)
 
-You can play [Nelinka](/nelinka) here. There are five levels. In each of them you have to find a key, rescue the ducklings and get back to the doghouse. The game is in Czech, which I quite like, so I left it as the default and added an option to switch to English. It works on a phone too.
+I wanted to make a 2D platformer with my rough-haired dachshund Neli as the main character. I asked Astra to build it from scratch. The [first version](/nelinka-classic/) was in JavaScript. Later I asked it to rewrite the game in Rust and add a level editor. It runs natively and in the browser via WebAssembly and wgpu.
 
-## Level editor
+## Lights and shadows
 
-When working on a platformer I want to be able to move a platform a little bit and immediately see if I can still jump on it.
+<Clip src={cave} poster={cavePoster.src} label="The lamp moves past a bee in the cave, then Neli runs under it.">
+  Watch the shadow of the bee as the lamp moves in the editor. Pressing Tab starts the game on a copy of the level.
+</Clip>
 
-[![Nelinka level editor with a wooden branch above Neli.](./workshop.png)](/nelinka/workshop.html)
+For the terrain I already have the polygons used for collision detection. For Neli six points are enough. Here is the loop which projects the shadows for one lamp.
 
-For example, the branch in the screenshot is a line segment with a thickness. I can move either end of it with the mouse and the same line segment is used for collision detection and rendering.
+<Excerpt source="src/content/posts/nelinka/code/lighting.rs" lang="rust" label="src/lighting.rs › project" href="https://github.com/filipkunc/Nelinka/blob/57b86400ad908cd5acc842595cd287442389bee2/src/lighting.rs#L72-L87" />
 
-Pressing Tab starts the game on a copy of the level. Pressing Tab again brings me back to the editor. I can move one end of the branch, play through half of the level, go back to the editor and Ctrl+Z will still undo that last mouse drag.
+Subtracting the position of the lamp puts it at the origin. Now I can project both ends of an edge away from the lamp by multiplying them by the same number. The closer the edge is to the lamp, the larger that number has to be to get the far edge outside the texture.
 
-You can try the [level editor](/nelinka/workshop.html) here. Levels are saved locally in the browser and can be exported to JSON.
+The triangles go into a 512 × 512 mask per lamp. Overlapping shadows just write the same value twice. A second pass blurs the mask and produces a 256 × 256 light texture. If nothing moves near the lamp, the renderer reuses it.
+
+## Profiling Chromium with Perfetto
+
+While testing the cave I noticed a pause about once a second. I asked Astra to profile it. It used Playwright to start Chromium, recorded a [Chrome trace](https://chromedevtools.github.io/devtools-protocol/tot/Tracing/#method-start) and queried it with [Perfetto](https://perfetto.dev/docs/quickstart/trace-analysis).
+
+<Profile />
+
+Astra recorded the same movement twice on Linux with Chromium 148 and NVIDIA driver 615.78.08. The only change for the bottom graph was starting Chromium with `--use-angle=vulkan`.
+
+With the default settings I got an average of 4.33 ms between animation callbacks. The longest gap was 49.72 ms, compared to 10.54 ms with ANGLE using Vulkan. Eleven gaps exceeded 12 ms. All eleven overlapped a long `SwapBuffers` on the GPU process thread. None overlapped a V8 garbage collection.
+
+Astra removed all the lamps. Still eleven pauses. Then it removed the entire game.
+
+<Excerpt source="src/content/posts/nelinka/code/clear.js" lang="js" label="webgpu-trace.cjs › minimal WebGPU example" href="https://github.com/filipkunc/Nelinka/blob/57b86400ad908cd5acc842595cd287442389bee2/tools/web-tests/webgpu-trace.cjs#L41-L50" />
+
+This just clears the canvas. There isn't a single draw call. The longest gap was 46.99 ms.
+
+## Every 512th call
+
+The slow swaps were 254 to 257 swaps apart. Why approximately 256?
+
+Astra recorded another eight seconds of the game with `--enable-gpu-service-tracing`. Of the 50 ms spent in the first slow `SwapBuffers`, 48.98 ms went into a single call to `glDeleteSemaphoresEXT`. These are timings on the CPU side.
+
+On my machine Chromium used Vulkan for WebGPU and OpenGL through ANGLE for compositing. It used semaphores to synchronize access to the shared images.
+
+Here is the <a href={sqlUrl} download>Perfetto SQL query</a>. The trick is to number all the deletions **before** selecting the ones that took more than 10 ms.
+
+<Excerpt source="src/content/posts/nelinka/code/deletions.sql" lang="sql" label="webgpu-gl-calls.sql › slow semaphore deletions" href="https://github.com/filipkunc/Nelinka/blob/57b86400ad908cd5acc842595cd287442389bee2/tools/web-tests/webgpu-gl-calls.sql#L14-L24" />
+
+<Deletions />
+
+There were 3,704 deletions in eight seconds, about two per frame. Counting frames gave roughly 256. Counting deletions gave exactly 512, every time.
+
+Astra found [a report on the NVIDIA developer forum](https://forums.developer.nvidia.com/t/615-71-09-gldeletesemaphoresext-blocks-for-16-ms-on-every-512th-call-gl-ext-semaphore-fd/385870) with the same pattern on a different card and driver version. NVIDIA reproduced it and filed bug 6931032. I still see the problem on my machine.
+
+## Making Nelinka
+
+Previously I used Claude Opus and Sonnet for programming and Nano Banana for image generation. I started Nelinka with Astra 6.2 and now I use Astra 6.3 exclusively. I quite like being able to generate the graphics, write the code and test the game with the same model.
+
+I thought Neli's walk looked odd because it needed eight frames. It already had eight.
+
+I gave Astra a video of Neli sniffing around in the snow and then running off. In another one you can see her from the side walking towards a rope toy. After a few attempts I went back to the [JavaScript version](/nelinka-classic/). I liked the way she ran there much more.
+
+I asked Astra to add four more frames to the original eight. Frame 3 was particularly bad. If you went back and forth between frames 2 and 4 you could see Neli changing shape. At that point I suggested using Blender.
+
+<Walk />
+
+Move the slider to frame 21 and look at the running pose. Both front paws are on the ground and the hind legs are still in the air. I quite like how she pushes off with both hind legs. A bit like a cheetah, only clumsier.
+
+Astra made a 2D rig in Blender. I can now move a paw and see what happens to the rest of the leg. Blender fills in the movement between the twelve key poses. A small Python script reads the joint positions for all 24 frames. The whole stride still takes about 0.46 seconds.
+
+Hold down **Shift** and the right arrow to walk. Let go of **Shift** to run.
+
+## How many copies of Neli do I need?
+
+I was quite happy with the way Neli ran, so I asked Astra to use Blender for walking and jumping as well. And while we were at it, for the ducklings and hedgehogs too. I wanted to be able to see the bones in the game just as I could in the example above.
+
+<Clip src={bones} poster={bonesPoster.src} height={420} label="Neli walks up to a hedgehog and a duckling. The bones appear, Neli barks and the hedgehog curls up.">
+  I put all three animals next to each other in the level editor. Watch what happens to the hedgehog's legs when Neli barks.
+</Clip>
+
+I can now press **F8** in the editor or during the game. There is also a checkbox next to the frame timings under **F10**.
+
+If you go back to the example and move the slider, have a look at Neli's head. It moves up and down and tilts a bit, but it is the same drawing in all 24 frames. Why download it 24 times?
+
+I used to run a Rust program to draw the frames into a PNG and then include the PNG in the WebAssembly binary. Now the same code runs once when the game starts. It gets one drawing of Neli's body, an ear, a bit of fur for the legs and the joint positions. For the duckling and the hedgehog I can draw the individual pieces directly. When the hedgehog goes to sleep I only need one piece.
+
+| File | Before | After |
+| --- | ---: | ---: |
+| `nelinka_bg.wasm.gz` | 27.24 MB | 20.55 MB |
+| Neli in the main menu | 856 kB | 31 kB |
+
+That saved 6.69 MB just in the compressed WebAssembly file. I was also downloading a whole sheet of poses to put a little picture of Neli next to the title.
+
+Astra compared all 24 frames of the run before and after the change. They were identical down to the last pixel.
+
+For some problems it was easier to show Astra my gameplay than to describe what was wrong. It could then change the code, start the game in a browser and try it itself. I now have an automated test which presses and releases E between two frames and checks that the dog barked exactly once.
+
+If you have a bit of time over Christmas, open the [level editor](/nelinka/workshop.html), select **Level → Stopy ve sněhu** and press **Tab**. The cave is under **Burrow adventure**. Czech is my mother tongue, so [the game](/nelinka) starts in Czech. I added an English version to make it easier for more people to play.
+
+[Chrome trace recorder on GitHub](https://github.com/filipkunc/Nelinka/blob/57b86400ad908cd5acc842595cd287442389bee2/tools/web-tests/webgpu-trace.cjs)
+
+Merry Christmas!

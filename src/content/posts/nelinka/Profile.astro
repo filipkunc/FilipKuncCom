@@ -1,0 +1,94 @@
+---
+import gl from './game-default-timeline.csv?raw';
+import vk from './game-angle-vulkan-timeline.csv?raw';
+import glUrl from './game-default-timeline.csv?url';
+import vkUrl from './game-angle-vulkan-timeline.csv?url';
+
+// Perfetto exports for the two 12 s movement runs. Keep the longest
+// interval in each 20 ms bin so a brief stall survives downsampling.
+function profile(csv: string) {
+  const rows = csv.trim().split('\n').slice(1).map(line => {
+    const [kind, seconds, ms] = line.replaceAll('"', '').split(',');
+    return { kind, start: Number(seconds) * 1000, ms: Number(ms) };
+  });
+  const frames = rows.filter(r => r.kind === 'frame');
+  const bins = Array<number>(600).fill(0);
+  for (const f of frames) {
+    // Include each bin the interval spans. During a pause no new callback
+    // starts in the middle bins, which must not appear as zero-time frames.
+    const end = Math.min(bins.length, Math.ceil((f.start + f.ms) / 20));
+    for (let i = Math.floor(f.start / 20); i < end; i++) {
+      bins[i] = Math.max(bins[i], f.ms);
+    }
+  }
+  const spikes = frames.filter(f => f.ms > 12).map(f => {
+    const overlaps = rows.filter(r => r.start < f.start + f.ms && r.start + r.ms > f.start);
+    const swap = overlaps.find(r => r.kind === 'swap' && r.ms > 12);
+    if (!swap) throw Error('Expected a long swap at ' + f.start);
+    return { frame: f, swap, gc: overlaps.filter(r => r.kind === 'gc').length };
+  });
+  return { spikes, peak: Math.max(...bins), points: bins.map((v,i) => (i+0.5)+','+(52-v).toFixed(2)).join(' ') };
+}
+const runs = [profile(gl),profile(vk)];
+const {spikes} = runs[0];
+---
+<figure class="profile">
+  <figcaption>Time between animation callbacks · 12 seconds per run</figcaption>
+  {runs.map((run,i) => (
+    <div class="run">
+      <div class="row"><strong>{i ? 'ANGLE Vulkan' : 'ANGLE OpenGL'}</strong><span>Max {run.peak.toFixed(2)} ms</span></div>
+      <div class="plot">
+        <svg viewBox="0 0 600 52" preserveAspectRatio="none" role="img" aria-label={run.spikes.length+' intervals longer than 12 milliseconds'}>
+          <path d="M0 2H600 M0 27H600 M0 52H600" stroke="var(--rule)" fill="none" vector-effect="non-scaling-stroke"/>
+          <polyline points={run.points} stroke={i ? 'var(--link)' : 'var(--accent)'} vector-effect="non-scaling-stroke" stroke-width="1.7" fill="none"/>
+        </svg>
+        <span class="high">50</span><span class="mid">25</span><span class="low">0</span>
+        {run.spikes.map(({frame},j) => <button type="button" aria-label={'Inspect pause '+(j+1)+' at '+(frame.start/1000).toFixed(2)+' seconds'} aria-pressed={j===0} style={'left:'+frame.start/120+'%'}></button>)}
+      </div>
+      <div class="ticks">{[0,3,6,9,12].map(t=><span>{t}s</span>)}</div>
+    </div>
+  ))}
+  <p>Pick a spike in the first run to compare the two threads.</p>
+  {spikes.map(({frame,swap,gc},i) => {
+    const origin = Math.min(frame.start,swap.start);
+    return <div class="zoom" role="group" aria-label="Selected pause" hidden={i!==0}>
+      <div class="row"><strong>Pause {i+1} of {spikes.length}</strong><span>{(origin/1000).toFixed(3)} s into the run</span></div>
+      {[frame,swap].map((r,k)=><div>
+        <div class="row"><span>{k ? 'GPU process · SwapBuffers' : 'Renderer · callback interval'}</span><b>{r.ms.toFixed(2)} ms</b></div>
+        <div class="track"><div style={'margin-left:'+(r.start-origin)/0.6+'%;width:'+r.ms/0.6+'%;background:'+(k?'var(--link)':'var(--accent)')}></div></div>
+      </div>)}
+      <div class="row"><span>Overlapping V8 collections</span><b>{gc}</b></div>
+    </div>
+  })}
+  <small>Each point shows the longest interval crossing that 20 ms window. Detail shows 60 ms. Download the timing data for <a href={glUrl} download>OpenGL</a> or <a href={vkUrl} download>Vulkan</a> (CSV).</small>
+</figure>
+<script>
+  for (const chart of document.querySelectorAll('.profile')) {
+    const buttons = chart.querySelectorAll('button');
+    const panels = chart.querySelectorAll<HTMLElement>('.zoom');
+    buttons.forEach((button,i) => button.addEventListener('click', () => {
+      buttons.forEach((b,j) => b.setAttribute('aria-pressed',String(i===j)));
+      panels.forEach((p,j) => p.hidden=i!==j);
+    }));
+  }
+</script>
+<style>
+  .profile{margin:2rem 0;font-variant-numeric:tabular-nums;font-size:.88rem}
+  figcaption{font-weight:650}
+  .row,.ticks{display:flex;justify-content:space-between;gap:.3rem;flex-wrap:wrap}
+  .run{margin:1rem 0}
+  .plot{position:relative;margin:8px 0 0 26px;height:110px}
+  svg{display:block;width:100%;height:100%}
+  .plot span{position:absolute;right:calc(100% + 6px);transform:translateY(-50%);font-size:.75rem}
+  .high{top:4%}.mid{top:52%}.low{top:100%}
+  .ticks{margin:4px -5px 0 22px;font-size:.75rem}
+  button{position:absolute;top:0;width:8.7%;bottom:0;transform:translateX(-50%);padding:0;border:0;background:transparent;cursor:pointer}
+  button:hover,button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:4px}
+  button:focus-visible{outline:2px solid var(--link)}
+  .zoom{border-block:1px solid var(--rule);padding:.8rem 0;margin:.6rem 0}
+  .zoom .row:first-child{margin-bottom:.4rem}
+  .track{background:var(--rule);margin:.3rem 0 .6rem;border-radius:3px}
+  .track div{height:12px;border-radius:3px}
+  small{display:block;font-size:.8rem}
+  @media(max-width:450px){.profile{font-size:.8rem}}
+</style>

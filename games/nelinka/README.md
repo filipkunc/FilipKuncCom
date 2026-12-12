@@ -5,7 +5,7 @@ The current game at `/nelinka/` is a pinned WASM release from the independent
 compile Rust and has no build/runtime dependency on a sibling checkout.
 
 - `public/nelinka/` at the website root contains the packaged player, workshop,
-  WASM, audio and credits from Nelinka commit `57b86400ad90`.
+  WASM, audio and credits from Nelinka commit `04ab18b75a56`.
 - Its `release.json` identifies the source commit and SHA-256 of every packaged
   file. To upgrade, replace that directory with a fresh package and update the
   commit pin in `games/nelinka/test/release.mjs`. Run `npm run test:nelinka`.
