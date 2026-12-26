@@ -1,0 +1,27 @@
+{
+  "platform": "win32",
+  "cores": 4,
+  "node": "v26.8.2",
+  "jobs": "default",
+  "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "rows": [
+    {
+      "clean": 50.0764133,
+      "edit": 4.251780099999996,
+      "before": "3b64c47fb1b9d9f4aaeac7a50a90e5a11c324f618621eb6a9d2064ee1358fa9c",
+      "after": "82d54859df040816f78c3bdc0060e6098ec87ccae1f1c7b50a6bcd9dec35c807"
+    },
+    {
+      "clean": 41.7473941,
+      "edit": 3.9985337,
+      "before": "1200f1df81d3bdf5f966d58667a829ade8ffb675176637d0b5e07f4ead4641df",
+      "after": "f700e85b231423b85c66eb6328007020d44c969fd365548c668bef0fb47ef5bf"
+    },
+    {
+      "clean": 38.87251419999999,
+      "edit": 4.120729599999992,
+      "before": "7426cb72ab283e9b3155ad4168c1fbfe2b510fe8463a19a763b3d7f2601c3605",
+      "after": "6cbdb018e872506867c6191a10063ec6e98475c442c3b7c9e0d48cc3bc66e887"
+    }
+  ]
+}

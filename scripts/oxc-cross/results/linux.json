@@ -1,0 +1,332 @@
+{
+  "cpu": "AMD Ryzen 9 3900X 12-Core Processor",
+  "cores": 24,
+  "ram": 67279986688,
+  "release": "7.3.11-300.fc45.x86_64",
+  "summary": {
+    "native": {
+      "loadMs": {
+        "min": 1.397507000000001,
+        "median": 1.5287669999999984,
+        "max": 1.8997460000000004
+      },
+      "firstMs": {
+        "min": 0.033159999999998746,
+        "median": 0.04960000000000164,
+        "max": 0.06429999999999936
+      },
+      "perSecond": {
+        "min": 660695.4160172417,
+        "median": 781497.1015890205,
+        "max": 819702.3929473592
+      }
+    },
+    "wasi": {
+      "loadMs": {
+        "min": 29.483696,
+        "median": 32.2842455,
+        "max": 36.105661
+      },
+      "firstMs": {
+        "min": 3.6642520000000047,
+        "median": 3.8528420000000025,
+        "max": 5.207087999999999
+      },
+      "perSecond": {
+        "min": 220212.62057026348,
+        "median": 232146.6133307995,
+        "max": 243411.79683394855
+      }
+    }
+  },
+  "results": [
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.4395370000000014,
+      "firstMs": 0.040440000000000254,
+      "perSecond": 660695.4160172417
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 29.580037000000004,
+      "firstMs": 4.352930000000001,
+      "perSecond": 243411.79683394855
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 34.891983999999994,
+      "firstMs": 4.252101000000003,
+      "perSecond": 228960.36393414694
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.397507000000001,
+      "firstMs": 0.033159999999998746,
+      "perSecond": 776319.7509516554
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.622866000000002,
+      "firstMs": 0.06429999999999936,
+      "perSecond": 762655.4007617617
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 35.727202999999996,
+      "firstMs": 3.6642520000000047,
+      "perSecond": 235755.25270247186
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 31.605932000000003,
+      "firstMs": 3.7648319999999984,
+      "perSecond": 237828.73740476248
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.8997460000000004,
+      "firstMs": 0.06133999999999418,
+      "perSecond": 664372.1202458262
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.5090059999999994,
+      "firstMs": 0.04543999999999926,
+      "perSecond": 786674.4522263855
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 30.385574000000002,
+      "firstMs": 3.811251999999996,
+      "perSecond": 233343.37036506622
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 32.962559,
+      "firstMs": 3.7590119999999985,
+      "perSecond": 220212.62057026348
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.426127000000001,
+      "firstMs": 0.04253999999999891,
+      "perSecond": 819702.3929473592
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.5411060000000028,
+      "firstMs": 0.05559999999999832,
+      "perSecond": 798662.0174953304
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 36.105661,
+      "firstMs": 3.8496020000000044,
+      "perSecond": 239398.98329837303
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 29.483696,
+      "firstMs": 3.8622210000000052,
+      "perSecond": 230445.73353022433
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.5167169999999999,
+      "firstMs": 0.048329999999999984,
+      "perSecond": 738105.5072517168
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.559737000000002,
+      "firstMs": 0.06259000000000015,
+      "perSecond": 674560.9272805917
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 35.496123,
+      "firstMs": 3.8560820000000007,
+      "perSecond": 223600.87865664632
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 31.307572999999998,
+      "firstMs": 5.207087999999999,
+      "perSecond": 230949.85629653282
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.5025370000000002,
+      "firstMs": 0.04680000000000106,
+      "perSecond": 810292.0443242065
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.540816999999997,
+      "firstMs": 0.0508700000000033,
+      "perSecond": 808105.8054870578
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 30.875533000000004,
+      "firstMs": 3.8104419999999948,
+      "perSecond": 238240.9315006958
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 35.889122,
+      "firstMs": 4.256971000000007,
+      "perSecond": 221387.17733970113
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.linux-x64-gnu.node",
+      "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+      "bytes": 1162166,
+      "loadMs": 1.5885369999999988,
+      "firstMs": 0.051830000000002485,
+      "perSecond": 790405.9388952345
+    }
+  ]
+}

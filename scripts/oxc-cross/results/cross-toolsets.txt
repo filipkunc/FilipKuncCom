@@ -1,0 +1,20 @@
+Visual Studio 2022
+Microsoft.VC.14.44.17.14.CRT.x64.Desktop.base.vsix
+Win11SDK_10.0.26100_libs_x86_64.msi
+d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5  out/win/probe.win32-x64-msvc.node
+1071104 out/win/probe.win32-x64-msvc.node
+Format: COFF-x86-64
+  Name: kernel32.dll
+  Name: api-ms-win-core-synch-l1-2-0.dll
+  Name: ntdll.dll
+  Name: bcryptprimitives.dll
+Visual Studio 2026
+Microsoft.VC.14.52.CRT.x64.Desktop.base.vsix
+Win11SDK_10.0.26100_libs_x86_64.msi
+6ad16305a2ab690f6469917c74a982d8ab5cca315b07dfb6ac0e343e432f1a13  out/win18/probe.win32-x64-msvc.node
+1078272 out/win18/probe.win32-x64-msvc.node
+Format: COFF-x86-64
+  Name: kernel32.dll
+  Name: api-ms-win-core-synch-l1-2-0.dll
+  Name: ntdll.dll
+  Name: bcryptprimitives.dll

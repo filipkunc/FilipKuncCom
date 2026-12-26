@@ -61,3 +61,10 @@ Dockerfile
 !games/nelinka/releases/**
 
 !public/nelinka/**
+
+# Build on Linux, run on Windows. Include only the excerpt sources.
+!scripts/oxc-cross
+scripts/oxc-cross/*
+!scripts/oxc-cross/compose.yaml
+!scripts/oxc-cross/hello.c
+!scripts/oxc-cross/windows.sh

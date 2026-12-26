@@ -1,0 +1,173 @@
+---
+title: "Build on Linux, run on Windows"
+description: "Bring up Windows 11 with Docker Compose on Linux, compile a shared file with MSVC, then see how a native Node addon compares with WebAssembly."
+pubDate: 2026-12-26
+tags: ["windows", "linux", "docker", "msvc", "rust", "node.js", "wasm"]
+og:
+  kind: snippet
+  lang: bash
+  code: |-
+    python3 prepare.py --msvc
+    docker compose up -d
+---
+
+import Excerpt from '../../../components/Excerpt.astro';
+import DiagramDockur from '../../../components/DiagramDockur.astro';
+import DiagramAddonPaths from '../../../components/DiagramAddonPaths.astro';
+import recording from './guest.webm';
+import poster from './guest.jpg?url';
+import prompt from './msvc.png?url';
+
+I dual boot. That works fine when I want to spend the afternoon in Windows. It's a long way to go to find out whether my last edit still compiles with MSVC.
+
+What I wanted was to leave my editor open on Fedora, switch to a browser tab and press the up arrow in a Windows command prompt.
+
+<figure class="media">
+  <video controls preload="metadata" playsinline src={recording} poster={poster} />
+  <figcaption>
+    Watch the greeting change on the right. I paired the Neovim and Windows console
+    recordings and trimmed the waits between commands.
+  </figcaption>
+</figure>
+
+There's one copy of `hello.c` in that video. Fedora calls it `stage/hello.c`. Windows calls it `Z:\hello.c`. Microsoft's compiler reads it straight from the shared drive.
+
+## Put Windows in a Compose file
+
+[Dockur](https://github.com/dockur/windows) runs QEMU inside a container. QEMU boots a real Windows 11 virtual machine, with KVM handling hardware acceleration on Linux. That means I can keep the recipe for a Windows build machine in the same repository as the code it builds.
+
+Here's my entire [Compose setup](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross).
+
+<Excerpt source="scripts/oxc-cross/compose.yaml" lang="yaml" />
+
+The three mounts at the bottom do most of the interesting work.
+
+- **`/storage`** holds the virtual disk. Windows and Visual Studio survive a container replacement.
+- **`/shared`** exposes the Linux directory `stage/` to Windows as a writable network drive.
+- **`/oem`** gives Windows a script to run at the end of installation. That's where I hook in Visual Studio Build Tools.
+
+<DiagramDockur />
+
+There are two unrelated Zs here. The `:Z` in the Compose file tells the container engine to relabel the directory for SELinux on Fedora. Dockur picks the Windows drive letter independently.
+
+## Boot it on Linux
+
+You'll need an x86-64 Linux machine with access to `/dev/kvm` and `/dev/net/tun`, Docker Compose, Git and Python 3.11 or newer. I used Fedora with rootless Podman behind the Docker CLI. Allow 8&nbsp;GB of RAM for the guest, space for a 64&nbsp;GB virtual disk and several gigabytes of downloads.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/filipkunc/FilipKuncCom.git
+cd FilipKuncCom
+git sparse-checkout set scripts/oxc-cross
+cd scripts/oxc-cross
+
+python3 prepare.py --msvc
+docker compose up -d
+```
+
+Open [localhost:8006](http://127.0.0.1:8006/) and leave the tab open through the Windows installer and its reboots. The first boot takes a while. You can follow the download with `docker compose logs -f`.
+
+While that's running, look inside `stage/`. The [Python helper](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/prepare.py) put four files there. It also generated a password in `.env`, outside the share.
+
+```text
+stage/
+├── hello.c
+├── vs_buildtools.exe
+├── install-msvc.cmd
+└── msvc.cmd
+```
+
+The small `.exe` is Microsoft's bootstrapper. The big download happens inside Windows. On a fresh disk, [oem/install.bat](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/oem/install.bat) waits for the share and calls `Z:\msvc.cmd`. If the compiler is missing, [the installer script](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/install-msvc.cmd) checks the Microsoft signature and installs the Visual Studio 2022 C++ tools and Windows 11 SDK.
+
+You can check on Windows from your Linux terminal.
+
+```bash
+cat stage/msvc.log
+```
+
+The log appears when the script starts. Wait for the x64 environment message. If the installer returns `3010`, restart Windows. If you already had a Windows disk or the share never connected during setup, you can start the same installation manually in the next step.
+
+## Compile the file from the video
+
+Open **Command Prompt as administrator** in Windows. Try `dir Z:\`. On my machine Windows remembered the drive after a reboot but left it disconnected. This brought it back.
+
+```bat
+net use Z: \\host.lan\Data
+```
+
+Run `Z:\msvc.cmd` once in each new prompt. It sets the paths to the x64 compiler, headers and libraries for that shell.
+
+<figure class="media">
+  <img src={prompt} width="998" height="462" loading="lazy" alt="Windows reconnects drive Z and msvc.cmd initializes the Visual Studio 2022 x64 developer prompt." />
+  <figcaption>The x64 message means this prompt is ready for cl.exe.</figcaption>
+</figure>
+
+Here's the file you'll find in `stage/`. I printed the compiler version so I could tell which toolset I'd actually picked up.
+
+<Excerpt source="scripts/oxc-cross/hello.c" lang="c" />
+
+Go to a writable directory on the Windows disk and build it there.
+
+```bat
+cd /d "%USERPROFILE%"
+cl /nologo Z:\hello.c && hello.exe
+```
+
+```text
+hello.c
+Hello from Windows!
+MSVC 19.44
+```
+
+Now edit **`stage/hello.c` on Linux**. Change Windows to Fedora and save. Back in the browser, press ↑ and Enter. You should see `Hello from Fedora!`. The source stayed on Linux. The object file and executable landed in your Windows profile.
+
+That's the part I wanted to keep. I can now drop another C or C++ file into the same folder and try it with MSVC while I'm still working on it.
+
+```bash
+docker compose stop
+docker compose start
+```
+
+Keep the named volume and the matching `.env`. The next start boots the installed machine. A colleague can use the same files to provision a fresh one. Compose pins the Dockur container, but Microsoft updates the Windows media and Build Tools downloads, so two fresh installs can pick up different patches.
+
+## Where would I build a Node addon?
+
+The reason I needed Windows in the first place was a [native Node addon](/posts/native-node-addons). It uses [Oxc to parse JavaScript](/posts/patching-esm) and wrap an exported function. My quick test gives it a function that returns `42`. After the rewrite, calling it returns `['hit', 42]`.
+
+With [napi-rs](https://napi.rs) I can build the Windows DLL right on Fedora.
+
+<Excerpt source="scripts/oxc-cross/windows.sh" lang="bash" />
+
+Here `msvc` names the Windows ABI. Rust generates the machine code. On Linux, [cargo-xwin](https://github.com/rust-cross/cargo-xwin) supplies Microsoft's runtime libraries and SDK, and LLD links the DLL. In the VM, Rust can use Visual Studio's own `link.exe`. Neither path uses MinGW.
+
+Now that I had both options I timed the same release build, changed one Rust string and timed the rebuild.
+
+| Building the Windows addon | Clean | After an edit |
+| --- | ---: | ---: |
+| Fedora | 18.16&nbsp;s | 2.16&nbsp;s |
+| Fedora, four Cargo jobs | 19.75&nbsp;s | 2.16&nbsp;s |
+| Windows 11 VM, four vCPUs | 41.75&nbsp;s | 4.12&nbsp;s |
+
+Those are medians of three builds with dependencies already downloaded. My Ryzen 9 3900X has 24 logical CPUs. Limiting Cargo to four jobs barely changed the rebuild. The VM, filesystem and linker still differ, so this doesn't tell me how fast Windows would be in dual boot.
+
+I also [tried Visual Studio 2026 alongside 2022](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#add-visual-studio-2026-alongside-2022). With both installed, the guest rebuild took 4.78&nbsp;s with 2022 and 4.91&nbsp;s with 2026. Repeating the 2022 run alone moved the result more than changing toolsets did.
+
+## Why bother if I can ship WebAssembly?
+
+One Wasm build ran on both machines. That's a pretty good argument for skipping the platform-specific binaries. I wanted to know what I'd pay for that convenience.
+
+<DiagramAddonPaths />
+
+I ran the same Rust transform in Node 26.8.2, alternating between a native addon for each platform and the same Wasm file. Windows loaded the DLL built on Fedora. Each call transforms the same JavaScript source. The table shows median throughput after warm-up.
+
+| Platform | Native (calls/s) | Wasm (calls/s) | Faster by |
+| --- | ---: | ---: | ---: |
+| Fedora | 781,000 | 232,000 | **3.4×** |
+| Windows 11 VM | 707,000 | 225,000 | **3.1×** |
+
+For a command that processes one file and exits, I'd look at startup first. In Windows, loading the addon took **2&nbsp;ms**. Loading the Wasm version took **35&nbsp;ms**, before either had parsed a line of JavaScript.
+
+I used twelve fresh processes per backend, discarded 2,000 warm-up calls and timed 50,000 more in each. The input was just 125&nbsp;bytes. Passing strings between JavaScript and Rust is part of that measurement. I'd run it again with real project files before assuming a threefold gain on a large module.
+
+The [example README](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#optional-rust-addon) has the build and benchmark commands, along with the [raw measurements](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross/results).
+
+For this transform I'd keep the native build. I'd compile it on Fedora and use Windows to answer the question the cross-compiler can't. Does Windows Node actually load the DLL and give me `['hit', 42]`? It did, and my editor was right where I left it.

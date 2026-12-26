@@ -1,0 +1,9 @@
+Testing the Linux build on Windows
+win32 x64 v26.8.2 native probe.win32-x64-msvc.node
+SHA-256 d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5
+passed behavior and diagnostics
+win32 x64 v26.8.2 wasi probe.wasm32-wasi.wasm
+SHA-256 f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665
+passed behavior and diagnostics
+Identical output from both backends
+Benchmark complete

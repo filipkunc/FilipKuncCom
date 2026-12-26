@@ -1,0 +1,30 @@
+{
+  "platform": "win32",
+  "cores": 4,
+  "node": "v26.8.2",
+  "jobs": "default",
+  "msvc": "14.44.35207",
+  "sdk": "10.0.26100.0\\",
+  "linker": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\link.exe",
+  "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "rows": [
+    {
+      "clean": 42.5100974,
+      "edit": 4.7760169999999995,
+      "before": "bd5d32bf80f3758309ebe4fcffb9c25829f3c68f7189a08fc524e9d53aa06585",
+      "after": "f4c292da7237c95c1fa85116a4262d6f534da6c7490f40681ca9e5a63c903518"
+    },
+    {
+      "clean": 39.99157400000001,
+      "edit": 4.987318299999999,
+      "before": "1a49a0d59996d70a76a2fb1c61d0973b821a7a5082f5e42a80296e008147de94",
+      "after": "893691d2312e1a3592a5fe2ab416106b7cfbd6711f6caf261d3e547c135e3806"
+    },
+    {
+      "clean": 40.0297895,
+      "edit": 4.75786010000002,
+      "before": "ae2306ac61516f2d745964f6a963cb23cc912b92980d5550bb62e2bdafbc416b",
+      "after": "13d3e3cac95a128cfcaa8fd3af0250c30758dc70324a2e09bd0a05a0974f461a"
+    }
+  ]
+}
