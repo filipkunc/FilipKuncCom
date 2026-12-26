@@ -1,15 +1,33 @@
 # Build on Linux, run on Windows
 
-Run everything below from `scripts/oxc-cross` on x86-64 glibc Linux. The project is independent of the site's npm install. The recorded host used Fedora 45, rustc 1.97.1, Node 26.8.2, npm 11.19.1, Clang/LLD 23.1.8 and cargo-xwin 0.25.0. Use rustup, a system C toolchain, LLVM (including clang-cl, lld-link and llvm-readobj), curl, OpenSSL and GNU tar. No separate WASI SDK was used. The pinned CLI and wasm runtime resolve matching emnapi 1.11.3 packages.
+Run everything below from `scripts/oxc-cross` on x86-64 glibc Linux. The project is independent of the site's npm install. The recorded host used Fedora 45, rustc 1.97.1, Node 26.8.2, npm 11.19.1, Clang/LLD 23.1.8 and cargo-xwin 0.25.0. Use rustup, a system C toolchain, LLVM (including clang-cl, lld-link and llvm-readobj), curl, Python 3.11+ and GNU tar. No separate WASI SDK was used. The pinned CLI and wasm runtime resolve matching emnapi 1.11.3 packages.
 
-## Compile and test
+## First run in Windows
 
-Read [cargo-xwin's Microsoft license notice](https://github.com/rust-cross/cargo-xwin) before using it. It fetches the Microsoft CRT and SDK. The first run also downloads a GNU toolchain and the [Windows Node executable](https://nodejs.org/dist/v26.8.2/SHASUMS256.txt). Rustup installs the targets from rust-toolchain.toml.
+With [Dockur](https://github.com/dockur/windows), KVM and Docker Compose available, start in this directory. The first boot provisions Windows 11 on a new named volume. Budget for an ISO download, a 64 GB virtual disk and 8 GB of guest RAM. Read the [cargo-xwin setup notes](https://github.com/rust-cross/cargo-xwin) before the first build.
 
 ```sh
 nvm install
-cargo install cargo-xwin --version 0.25.0 --locked
 npm ci
+cargo install cargo-xwin --version 0.25.0 --locked
+bash windows.sh
+python3 prepare.py
+docker compose up -d
+```
+
+Open http://127.0.0.1:8006/ and wait for the desktop. Open Command Prompt in Windows. If Z: isn't connected, run `net use Z: \\host.lan\Data`.
+
+```bat
+Z:\node.exe Z:\hello.cjs
+```
+
+Expect `win32 x64 v26.8.2` and `[ 'hit', 42 ]`. Change `'hit'` in src/lib.rs to `'Hello from Fedora'`, rerun `bash windows.sh` and `python3 prepare.py`, then repeat the same Windows command. Restore `'hit'` before the full suite. The small test reads the DLL straight from the share. The full suite uses a separate archive with a local copy of each backend.
+
+## Compile and test
+
+After the first run, compile both Linux variants, Windows and WASI. This also downloads a GNU toolchain. Rustup installs the targets from rust-toolchain.toml.
+
+```sh
 npm run build
 npm test
 npm run --silent bench >out/linux.json
@@ -21,21 +39,9 @@ All four builds use the release profile. The Windows target links the CRT static
 
 ## Windows without a reboot
 
-Review [Dockur setup and Windows licensing](https://github.com/dockur/windows). This provisions a new unattended installation with its own named volume. Budget for the ISO, a 64 GB virtual disk and 8 GB of guest RAM. The attached folders are dedicated to this demo. The VM can write to stage. Keep it trusted and never put credentials there. The console is accessible to other users of the local machine.
+The guest can write to stage. Keep credentials outside it. The console is accessible to other users of the local machine. The Python helper checks device access, verifies the [Windows Node download](https://nodejs.org/dist/v26.8.2/SHASUMS256.txt) and creates a private .env file on first use. Keep it with the disk.
 
-```sh
-ls -l /dev/kvm /dev/net/tun
-test -r /dev/kvm && test -w /dev/kvm && test -w /dev/net/tun
-free -h
-df -h .
-docker compose version
-# Run only once. Keep the same password for the lifetime of the disk.
-(umask 077; set -C; echo WINDOWS_PASSWORD=$(openssl rand -hex 12) >.env)
-docker compose up -d
-docker compose logs -f windows
-```
-
-This host used rootless Podman 6.2.1 behind docker and Compose 5.1.2. If the Compose provider needs a Podman API socket, start it with `systemctl --user start podman.socket`. Use the same user for subsequent runs. The SELinux :Z option relabels only the two demo folders. Visit http://127.0.0.1:8006/ and let setup finish through reboots. The web server comes up before Windows does. The OEM hook waits for Z: on first installation. On an existing disk or to repeat manually, open cmd.exe in the guest and run:
+This host used rootless Podman 6.2.1 behind docker and Compose 5.1.2. If the Compose provider needs a Podman API socket, start it with `systemctl --user start podman.socket`. Use the same user for subsequent runs. The SELinux :Z option relabels only the two demo folders. Visit http://127.0.0.1:8006/ and let setup finish through reboots. The web server comes up before Windows does. The OEM hook runs the suite on first installation only if the full archive and guest.cmd are already staged. With just hello.cjs, it leaves the first test to you. On an existing disk or to repeat manually, open cmd.exe in the guest and run:
 
 ```bat
 Z:\guest.cmd

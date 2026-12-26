@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p stage
-if [[ ! -f stage/node.exe ]]; then
-  curl -fsSL https://nodejs.org/dist/v26.8.2/win-x64/node.exe -o out/node.exe
-  mv out/node.exe stage/
-fi
-echo '23062343ad39fc79f12ae39cfb324e93a20ced5f1d342e7b850c148c022ddbca  stage/node.exe' | sha256sum -c -
+python3 prepare.py --node-only
 node -e "require('node:assert/strict').equal(process.version, 'v26.8.2')"
 
 rm -rf out/bundle
