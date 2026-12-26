@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,21 +51,50 @@ jobs:
           npm run test:flowfield
           npm run test:nelinka
 
+  # Keep a single SwiftShader worker on each runner. Playwright splits
+  # by file, preserving the order and shared setup within each spec.
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
       # channel: 'chromium' in the config means the full browser, not
       # headless_shell, which is the only build that has WebGPU.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --no-shell chromium
 
       - name: End-to-end
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Branch protection requires "checks". A skipped dependency must fail
+  # this job too, so always evaluate both results explicitly.
+  checks:
+    if: always()
+    needs: [unit, browser]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all test jobs
+        run: |
+          test "${{ needs.unit.result }}" = success
+          test "${{ needs.browser.result }}" = success

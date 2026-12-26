@@ -21,12 +21,16 @@ Other scripts:
 
 ## Deploying
 
-Every push to `main` deploys automatically: the GitHub Actions workflow
-(`.github/workflows/deploy.yml`) runs `./deploy.sh` on the runner — same build,
-same SSH transfer, same health check as a workstation deploy. The deploy job
-first waits on `Checks` (`.github/workflows/checks.yml`: `npm run check`, the
-wasm unit tests, and the Playwright e2e specs against SwiftShader), which also
-runs on every pull request, so a red tree never reaches the box. It needs two
+Every push to `main` starts the production workflow in
+`.github/workflows/deploy.yml`. It builds the image with `./deploy.sh --build-only`
+while `.github/workflows/checks.yml` runs the same checks as on pull requests.
+Types and unit tests run alongside three Playwright shards. Each shard has
+its own runner and one SwiftShader worker. The required `checks` job passes
+only when all the test jobs succeed.
+
+After both the checks and build pass, the deploy job loads the image from
+this workflow run, verifies its commit tag, and runs `./deploy.sh` for the
+SSH transfer, restart and health check. Only this job needs the two
 repository secrets, `DEPLOY_SSH_KEY` (a dedicated key authorized for the deploy
 user on the box) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan filipkunc.com`) — run
 `./scripts/setup-actions-deploy.sh` once from a machine with SSH access to the
