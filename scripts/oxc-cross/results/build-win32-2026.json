@@ -1,0 +1,30 @@
+{
+  "platform": "win32",
+  "cores": 4,
+  "node": "v26.8.2",
+  "jobs": "default",
+  "msvc": "14.52.37025",
+  "sdk": "10.0.26100.0\\",
+  "linker": "C:\\BuildTools18\\VC\\Tools\\MSVC\\14.52.37025\\bin\\Hostx64\\x64\\link.exe",
+  "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "rows": [
+    {
+      "clean": 50.842486599999994,
+      "edit": 4.856555,
+      "before": "b9d25262a289a8a779720601174e6e7294bedb1616079ab828f6d4344f6ed021",
+      "after": "bf0c9318bfbc83fda5466d153d5e348af1c41dad0c94a6ea85844420745ae79d"
+    },
+    {
+      "clean": 41.49472459999999,
+      "edit": 5.012691299999991,
+      "before": "46b380ed2d0edbbf33af64738d771f99580ec048474f502c7fd69c525b2e8d7b",
+      "after": "33933fab70ce5565c88304358186c1a58e5ef07caed28aae54007881543c0e25"
+    },
+    {
+      "clean": 41.959936,
+      "edit": 4.906429700000007,
+      "before": "da1529b1860b838bbbab8d73d35872a92c1fd25e2514ff6fc7dc0df6cae65171",
+      "after": "1c1f9737882120dea2c79ff16cbd2ccf04fe7b1da0917d15691b18b100e67c96"
+    }
+  ]
+}

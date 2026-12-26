@@ -1,0 +1,27 @@
+{
+  "platform": "linux",
+  "cores": 24,
+  "node": "v26.8.2",
+  "jobs": "4",
+  "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "rows": [
+    {
+      "clean": 19.242035594,
+      "edit": 2.2173793320000006,
+      "before": "ced5761968f31166519c298a33bd653d58f47f3bbbe4ac501119f20f179199a4",
+      "after": "dd80dfe1315cd4ee3bddf81d089722f140de2b1af6caf79d87465a2c2ba17efd"
+    },
+    {
+      "clean": 19.438785706999997,
+      "edit": 2.175603782999999,
+      "before": "b2eb2b5559ef5b945726f753a279ebe9d3f5a713b27180345bb739ee3e788940",
+      "after": "15e032b707f8d3a8f61bf01c37a75962615808bac4b6123936b3a24608a9267e"
+    },
+    {
+      "clean": 19.788695702000005,
+      "edit": 2.1311432520000015,
+      "before": "1f7a7de146e99268071d46f7b3576ea31db04628df5f8417112136697207b80d",
+      "after": "982522a3ca1ddef7ba6fba3b3bea169c61b7e529982a074d0507d82fc3102636"
+    }
+  ]
+}

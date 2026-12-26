@@ -1,0 +1,18 @@
+{
+  "node": "v26.8.2",
+  "linux": {
+    "artifact": "probe.linux-x64-gnu.node",
+    "sha256": "b3413d49c427fc67c6d1243d751f2dc76e572a7252fbff47a4fe9cea52c69128",
+    "bytes": 1162166
+  },
+  "win32": {
+    "artifact": "probe.win32-x64-msvc.node",
+    "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+    "bytes": 1095838
+  },
+  "wasi": {
+    "artifact": "probe.wasm32-wasi.wasm",
+    "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+    "bytes": 10920128
+  }
+}

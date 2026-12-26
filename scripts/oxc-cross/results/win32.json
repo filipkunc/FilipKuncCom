@@ -1,0 +1,332 @@
+{
+  "cpu": "AMD Ryzen 9 3900X 12-Core Processor            ",
+  "cores": 4,
+  "ram": 8584982528,
+  "release": "10.0.26200",
+  "summary": {
+    "native": {
+      "loadMs": {
+        "min": 1.9389000000000003,
+        "median": 2.004200000000001,
+        "max": 2.5025000000000013
+      },
+      "firstMs": {
+        "min": 0.08950000000000102,
+        "median": 0.10260000000000069,
+        "max": 0.14730000000000132
+      },
+      "perSecond": {
+        "min": 678083.7894576957,
+        "median": 707029.8651810205,
+        "max": 716141.5439438773
+      }
+    },
+    "wasi": {
+      "loadMs": {
+        "min": 32.913,
+        "median": 34.61985,
+        "max": 48.16579999999999
+      },
+      "firstMs": {
+        "min": 4.505799999999994,
+        "median": 4.559800000000003,
+        "max": 4.714600000000004
+      },
+      "perSecond": {
+        "min": 208157.0936607006,
+        "median": 224704.72391441546,
+        "max": 230982.40976556667
+      }
+    }
+  },
+  "results": [
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 2.281100000000002,
+      "firstMs": 0.11739999999999995,
+      "perSecond": 705903.6130970534
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 35.35,
+      "firstMs": 4.714600000000004,
+      "perSecond": 224825.0973155434
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 48.021699999999996,
+      "firstMs": 4.542900000000003,
+      "perSecond": 230170.786723749
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 1.9969000000000001,
+      "firstMs": 0.09529999999999816,
+      "perSecond": 713375.6507769374
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 2.5025000000000013,
+      "firstMs": 0.09539999999999793,
+      "perSecond": 704665.0233878322
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 48.16579999999999,
+      "firstMs": 4.522900000000007,
+      "perSecond": 218670.14439664313
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 37.8565,
+      "firstMs": 4.538100000000007,
+      "perSecond": 208157.0936607006
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 2.422900000000002,
+      "firstMs": 0.12869999999999493,
+      "perSecond": 678497.8600177495
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 1.9389000000000003,
+      "firstMs": 0.09590000000000032,
+      "perSecond": 701228.8334076635
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 33.244,
+      "firstMs": 4.590499999999999,
+      "perSecond": 226057.46290284005
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 32.913,
+      "firstMs": 4.5702,
+      "perSecond": 227066.50959719304
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 1.9483000000000033,
+      "firstMs": 0.12049999999999983,
+      "perSecond": 711190.0057890867
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 2.0115000000000016,
+      "firstMs": 0.11319999999999908,
+      "perSecond": 712939.2775358538
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 34.7586,
+      "firstMs": 4.677600000000005,
+      "perSecond": 228870.03203264967
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 34.439800000000005,
+      "firstMs": 4.693800000000003,
+      "perSecond": 224584.35051328756
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 2.0884,
+      "firstMs": 0.14730000000000132,
+      "perSecond": 712284.1956958091
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 1.993500000000001,
+      "firstMs": 0.08950000000000102,
+      "perSecond": 716141.5439438773
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 38.555099999999996,
+      "firstMs": 4.5571000000000055,
+      "perSecond": 219580.0399987001
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 34.4811,
+      "firstMs": 4.505799999999994,
+      "perSecond": 221136.7846003881
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 1.9760999999999989,
+      "firstMs": 0.09700000000000131,
+      "perSecond": 708156.1172649877
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 1.9875000000000007,
+      "firstMs": 0.10820000000000007,
+      "perSecond": 699311.4579385137
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 33.163799999999995,
+      "firstMs": 4.554099999999998,
+      "perSecond": 230982.40976556667
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "wasi",
+      "artifact": "probe.wasm32-wasi.wasm",
+      "sha256": "f055ddda895ef0a04ca72d62714177777a2b1e93bb5c24f8343749d71027c665",
+      "bytes": 10920128,
+      "loadMs": 33.096900000000005,
+      "firstMs": 4.5625,
+      "perSecond": 218039.06998487248
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "version": "v26.8.2",
+      "backend": "native",
+      "artifact": "probe.win32-x64-msvc.node",
+      "sha256": "d0e86e58d58558a8cb1b54a490517811dc5cac5f6a280fe0068f6cfa9ae7cdf5",
+      "bytes": 1095838,
+      "loadMs": 2.2575000000000003,
+      "firstMs": 0.09039999999999893,
+      "perSecond": 678083.7894576957
+    }
+  ]
+}

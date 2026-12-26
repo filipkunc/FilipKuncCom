@@ -1,0 +1,9 @@
+/target/
+/stage/
+/out/
+/.env
+/storage/
+*.iso
+*.qcow2
+*.img
+/build-*.json

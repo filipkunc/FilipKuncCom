@@ -43,6 +43,12 @@ export default defineConfig({
   },
   vite: {
     plugins: [publicDirIndex],
+    server: {
+      watch: {
+        // cargo-xwin's Windows SDK contains symlinks back to parent directories.
+        ignored: /[\\/]scripts[\\/]oxc-cross[\\/](out|target|stage)([\\/]|$)/,
+      },
+    },
     // Monaco's language services ship as ES module workers.
     worker: { format: 'es' },
   },
