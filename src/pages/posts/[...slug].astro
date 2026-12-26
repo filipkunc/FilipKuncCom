@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import PostByline from '../../components/PostByline.astro';
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import type { GetStaticPaths } from 'astro';
 import fs from 'node:fs';
@@ -42,10 +43,20 @@ const ogImage = fs.existsSync(ogPath)
 >
   <article>
     <h1>{post.data.title}</h1>
-    <p class="post-meta">
-      {post.data.pubDate.toISOString().slice(0, 10)}
-      {post.data.tags.length > 0 ? ` · ${post.data.tags.join(', ')}` : ''}
-    </p>
+    <div class="post-meta">
+      <PostByline pubDate={post.data.pubDate} authorship={post.data.authorship} />
+      {post.data.tags.length > 0 && <span class="tags">{post.data.tags.join(', ')}</span>}
+    </div>
     <Content />
   </article>
 </Layout>
+
+<style>
+  .post-meta {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+    column-gap: 0.45rem;
+  }
+</style>

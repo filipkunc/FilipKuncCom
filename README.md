@@ -1,6 +1,6 @@
 # filipkunc.com
 
-My [personal website](https://filipkunc.com) where I write content and demos of my work with a big help from Claude.
+My [personal website](https://filipkunc.com) with articles and demos of my work.
 
 It is a static [Astro](https://astro.build) + MDX site served by a tiny Node static server, packaged as a container and deployed to a small [Hetzner](https://www.hetzner.com) box behind [Caddy](https://caddyserver.com).
 
@@ -18,6 +18,12 @@ Other scripts:
 - `npm run check` — type-check the site and the server
 - `npm run verify` — run the posts' code snippets and capture their output
 - `./deploy.sh --build-only` — build the deploy image without shipping it
+
+## Writing credits
+
+Set `authorship` in each post's frontmatter to `filip`, `with-codex` or `with-claude`.
+This describes how the article was written, independently of the tools used for code, artwork or videos.
+Hover over, focus or tap the icon beside the date to see the credit and a link to the [About page](https://filipkunc.com/about#writing).
 
 ## Deploying
 
