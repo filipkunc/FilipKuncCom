@@ -48,3 +48,12 @@ manual `Rollback` workflow retags a previously-shipped image via
 - `deploy.sh`, `rollback.sh` — build the image locally and ship it over SSH. `./deploy.sh --build-only` stops after the local build, reproducing the container's `.dockerignore` context so it catches issues that `npm run build` (which builds the working tree directly) cannot
 
 Some posts run their own code at build time, so the snippets you read are exactly what ran. The headers on those snippets link back to the lines here on GitHub. See `npm run verify` and `src/lib/snippets.ts` for how that works.
+
+## Code scanning
+
+GitHub CodeQL uses advanced setup in `.github/workflows/codeql.yml`. Keep
+default setup off while this workflow is active. Every push to main, Tuesday
+at 04:23 UTC and manual runs scan all five language groups. On pull requests
+the Rust job checks the merge diff before starting analysis. Keep its file
+patterns in sync with any new inputs embedded by Rust or read by build scripts.
+Only main saves the Cargo cache. Bump the cache key version to invalidate it.
