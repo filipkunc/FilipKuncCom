@@ -33,18 +33,34 @@ def check_node(path):
         sys.exit(f"Unexpected SHA-256 for {path}. Check the download before running it.")
 
 
-def prepare_guest():
+def prepare_msvc():
+    installer = Path("stage/vs_buildtools.exe")
+    if not installer.exists():
+        print("Downloading the Visual Studio 2022 Build Tools bootstrapper...")
+        url = "https://aka.ms/vs/17/release/vs_buildtools.exe"
+        download = installer.with_suffix(".part")
+        urllib.request.urlretrieve(url, download)
+        download.replace(installer)
+    # Copy the entry point last. On first boot the OEM hook looks for it.
+    if not Path("stage/hello.c").exists():
+        shutil.copy("hello.c", "stage")
+    for name in ["install-msvc.cmd", "msvc.cmd"]:
+        shutil.copy(name, "stage")
+
+
+def prepare_guest(msvc=False):
     for device in ["/dev/kvm", "/dev/net/tun"]:
         if not os.access(device, os.R_OK | os.W_OK):
             sys.exit(f"Cannot access {device}. Check permissions on the Linux host.")
-    if not ADDON.is_file():
-        sys.exit(f"Missing {ADDON}. Run bash windows.sh first.")
-
-    # #region share
-    prepare_node()
-    shutil.copy(ADDON, "stage")
-    shutil.copy("hello.cjs", "stage")
-    # #endregion
+    Path("stage").mkdir(exist_ok=True)
+    if msvc:
+        prepare_msvc()
+    else:
+        if not ADDON.is_file():
+            sys.exit(f"Missing {ADDON}. Run bash windows.sh first.")
+        prepare_node()
+        shutil.copy(ADDON, "stage")
+        shutil.copy("hello.cjs", "stage")
 
     # Keep the password across restarts. Never put it in the guest share.
     if not Path(".env").exists():
@@ -58,7 +74,9 @@ if __name__ == "__main__":
     os.chdir(Path(__file__).resolve().parent)
     if sys.argv[1:] == ["--node-only"]:
         prepare_node()
+    elif sys.argv[1:] == ["--msvc"]:
+        prepare_guest(msvc=True)
     elif not sys.argv[1:]:
         prepare_guest()
     else:
-        sys.exit("Usage: python3 prepare.py [--node-only]")
+        sys.exit("Usage: python3 prepare.py [--msvc | --node-only]")

@@ -16,11 +16,13 @@ if defined suffix goto ready
 if exist tools-ready goto ready
 tar -xf "%share%tools.tar" || exit /b 1
 tar -xf node.zip || exit /b 1
+if exist "%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" goto rust
 powershell -NoProfile -Command "$s=Get-AuthenticodeSignature .\vs_buildtools.exe; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {throw 'Bad Microsoft signature'}" || exit /b 1
 echo %time% Installing MSVC and SDK
 start /wait "" vs_buildtools.exe --quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100
 echo %time% Build Tools exit %errorlevel%
 if not "%errorlevel%"=="0" if not "%errorlevel%"=="3010" exit /b 1
+:rust
 rustup-init.exe -y --profile minimal --default-toolchain 1.97.1 || exit /b 1
 echo installed>tools-ready
 :ready

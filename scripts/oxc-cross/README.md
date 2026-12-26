@@ -1,8 +1,31 @@
 # Build on Linux, run on Windows
 
+## Start with just MSVC
+
+On x86-64 Linux, use Git, Python 3.11+, Docker Compose and access to /dev/kvm and /dev/net/tun. Allow 8 GB of guest RAM, a 64 GB virtual disk and several GB of downloads. Run these commands from scripts/oxc-cross. The unattended setup installs [Windows 11 via Dockur](https://github.com/dockur/windows) and [Microsoft Build Tools](https://visualstudio.microsoft.com/license-terms/).
+
+```sh
+python3 prepare.py --msvc
+docker compose up -d
+```
+
+Open http://127.0.0.1:8006/ and let Windows finish its reboots. On first installation oem/install.bat looks for the staged msvc.cmd and logs setup to stage/msvc.log. Wait for the x64 environment message. If setup reports 3010, restart Windows. On an existing disk or if the share was unavailable, the next command can also perform the installation.
+
+Open Command Prompt as administrator in Windows. If the share is missing run `net use Z: \\host.lan\Data`. Initialize each new prompt before using cl.
+
+```bat
+cd /d "%USERPROFILE%"
+Z:\msvc.cmd
+cl /nologo Z:\hello.c && hello.exe
+```
+
+Expect the greeting and the compiler version. Edit stage/hello.c on Linux, save and repeat the last command in Windows. The executable stays on C:. The helper preserves edits to stage/hello.c. Use `docker compose stop` and `docker compose start` to keep the installation. Keep .env with the volume. Compose pins the Dockur container, while the Windows and Build Tools downloads can change.
+
+## Optional Rust addon
+
 Run everything below from `scripts/oxc-cross` on x86-64 glibc Linux. The project is independent of the site's npm install. The recorded host used Fedora 45, rustc 1.97.1, Node 26.8.2, npm 11.19.1, Clang/LLD 23.1.8 and cargo-xwin 0.25.0. Use rustup, a system C toolchain, LLVM (including clang-cl, lld-link and llvm-readobj), curl, Python 3.11+ and GNU tar. No separate WASI SDK was used. The pinned CLI and wasm runtime resolve matching emnapi 1.11.3 packages.
 
-## First run in Windows
+### Cross-compile on Linux
 
 With [Dockur](https://github.com/dockur/windows), KVM and Docker Compose available, start in this directory. The first boot provisions Windows 11 on a new named volume. Budget for an ISO download, a 64 GB virtual disk and 8 GB of guest RAM. Read the [cargo-xwin setup notes](https://github.com/rust-cross/cargo-xwin) before the first build.
 
@@ -41,7 +64,7 @@ All four builds use the release profile. The Windows target links the CRT static
 
 The guest can write to stage. Keep credentials outside it. The console is accessible to other users of the local machine. The Python helper checks device access, verifies the [Windows Node download](https://nodejs.org/dist/v26.8.2/SHASUMS256.txt) and creates a private .env file on first use. Keep it with the disk.
 
-This host used rootless Podman 6.2.1 behind docker and Compose 5.1.2. If the Compose provider needs a Podman API socket, start it with `systemctl --user start podman.socket`. Use the same user for subsequent runs. The SELinux :Z option relabels only the two demo folders. Visit http://127.0.0.1:8006/ and let setup finish through reboots. The web server comes up before Windows does. The OEM hook runs the suite on first installation only if the full archive and guest.cmd are already staged. With just hello.cjs, it leaves the first test to you. On an existing disk or to repeat manually, open cmd.exe in the guest and run:
+This host used rootless Podman 6.2.1 behind docker and Compose 5.1.2. If the Compose provider needs a Podman API socket, start it with `systemctl --user start podman.socket`. Use the same user for subsequent runs. The SELinux :Z option relabels only the two demo folders. Visit http://127.0.0.1:8006/ and let setup finish through reboots. The web server comes up before Windows does. The OEM hook runs the suite on first installation only if the full archive and guest.cmd are already staged and msvc.cmd is absent. With just hello.cjs, it leaves the first test to you. On an existing disk or to repeat manually, open cmd.exe in the guest and run:
 
 ```bat
 Z:\guest.cmd
@@ -53,7 +76,7 @@ The script copies node.exe and demo.tar to a fresh directory under %LOCALAPPDATA
 
 ## Optional Windows compiler comparison
 
-This adds a separate multi-GB Visual Studio Build Tools install to the guest. Review the [Microsoft terms](https://visualstudio.microsoft.com/license-terms/) first. Run `bash prepare-tools.sh` on Linux to stage the official VS 2022 bootstrapper, Rust installer, Node zip and a source archive. Run `Z:\build-here.cmd` from an administrator command prompt. The measured guest used Windows 11 build 26200, MSVC 14.44.35207, and the 26100 SDK component. When staged, guest.cmd also invokes it after the runtime checks if stage/build.log does not exist. Move build-here.cmd out of stage to turn that off. See stage/build.log for progress. The tools-ready marker in %LOCALAPPDATA%\oxc-build skips provisioning on subsequent runs.
+This reuses the 2022 compiler if installed, otherwise it adds a multi-GB Visual Studio Build Tools install to the guest. Review the [Microsoft terms](https://visualstudio.microsoft.com/license-terms/) first. Run `bash prepare-tools.sh` on Linux to stage the official VS 2022 bootstrapper, Rust installer, Node zip and a source archive. Run `Z:\build-here.cmd` from an administrator command prompt. The measured guest used Windows 11 build 26200, MSVC 14.44.35207, and the 26100 SDK component. When staged, guest.cmd also invokes it after the runtime checks if stage/build.log does not exist. Move build-here.cmd out of stage to turn that off. See stage/build.log for progress. The tools-ready marker in %LOCALAPPDATA%\oxc-build skips provisioning on subsequent runs.
 
 Run `node compare.cjs` on Linux after the normal build has cached the SDK. Use `CARGO_BUILD_JOBS=4 node compare.cjs` for the extra four-job run (save the previous file first). Compare build-linux.json with stage/build-win32.json. Both time three pairs of builds in disposable project copies with Cargo offline, a new target directory per pair and a one-line Rust change. Setup, source transfer and execution checks are outside the clock. The Windows script tests the edited DLL. The main guest test always uses the Linux-produced artifact.
 

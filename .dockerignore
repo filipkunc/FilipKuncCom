@@ -65,13 +65,6 @@ Dockerfile
 # Build on Linux, run on Windows. Include only the excerpt sources.
 !scripts/oxc-cross
 scripts/oxc-cross/*
-!scripts/oxc-cross/src
-!scripts/oxc-cross/src/lib.rs
 !scripts/oxc-cross/compose.yaml
-!scripts/oxc-cross/fixture.mjs
-!scripts/oxc-cross/sample.cjs
-!scripts/oxc-cross/compare.cjs
-!scripts/oxc-cross/vs2026.sh
+!scripts/oxc-cross/hello.c
 !scripts/oxc-cross/windows.sh
-!scripts/oxc-cross/hello.cjs
-!scripts/oxc-cross/prepare.py

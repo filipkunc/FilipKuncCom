@@ -1,15 +1,15 @@
 ---
 title: "Build on Linux, run on Windows"
-description: "Cross-compile a Rust Node addon on Fedora, test it in a local Dockur Windows 11 VM, then run the same Oxc transform through WebAssembly."
+description: "Bring up Windows 11 with Docker Compose on Linux, compile a shared file with MSVC, then see how a native Node addon compares with WebAssembly."
 pubDate: 2026-12-26
 draft: true
-tags: ["rust", "node.js", "windows", "linux", "wasm", "oxc", "native addons"]
+tags: ["windows", "linux", "docker", "msvc", "rust", "node.js", "wasm"]
 og:
   kind: snippet
   lang: bash
   code: |-
-    npm exec -- napi build --platform --release \
-      --target x86_64-pc-windows-msvc --cross-compile
+    python3 prepare.py --msvc
+    docker compose up -d
 ---
 
 import Excerpt from '../../../components/Excerpt.astro';
@@ -17,291 +17,158 @@ import DiagramDockur from '../../../components/DiagramDockur.astro';
 import DiagramAddonPaths from '../../../components/DiagramAddonPaths.astro';
 import recording from './guest.webm';
 import poster from './guest.jpg?url';
+import prompt from './msvc.png?url';
 
-I dual boot. That works fine when I want to spend the afternoon in Windows. It’s a long way to go to find out whether one DLL loads.
+I dual boot. That works fine when I want to spend the afternoon in Windows. It's a long way to go to find out whether my last edit still compiles with MSVC.
 
-Now I edit Rust on Fedora and run the Windows build in a browser tab. Watch the word before `42`.
+What I wanted was to leave my editor open on Fedora, switch to a browser tab and press the up arrow in a Windows command prompt.
 
 <figure class="media">
   <video controls preload="metadata" playsinline src={recording} poster={poster} />
   <figcaption>
-    Left, a replay of my Rust edit and build on Fedora. Right, the Windows 11 guest
-    running the same JavaScript twice. I trimmed the wait between commands.
+    Watch the greeting change on the right. I paired the Neovim and Windows console
+    recordings and trimmed the waits between commands.
   </figcaption>
 </figure>
 
-The entire [napi-rs](https://napi.rs) cross-build fits in three lines.
+There's one copy of `hello.c` in that video. Fedora calls it `stage/hello.c`. Windows calls it `Z:\hello.c`. Microsoft's compiler reads it straight from the shared drive.
 
-<Excerpt source="scripts/oxc-cross/windows.sh" lang="bash" />
+## Put Windows in a Compose file
 
-The target picks the Windows x64 MSVC ABI. `--cross-compile` sends the build through [cargo-xwin](https://github.com/rust-cross/cargo-xwin), which fetches Microsoft's runtime libraries and Windows SDK. Rust generates the machine code and LLD links it. The result is a regular Windows DLL with the `.node` extension Node expects.
+[Dockur](https://github.com/dockur/windows) runs QEMU inside a container. QEMU boots a real Windows 11 virtual machine, with KVM handling hardware acceleration on Linux. That means I can keep the recipe for a Windows build machine in the same repository as the code it builds.
 
-## 1. Build the DLL on Linux
+Here's my entire [Compose setup](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross).
 
-You can follow along with [the example in this repository](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross). It's a small Rust crate that wraps the [Oxc](https://oxc.rs) JavaScript parser. We'll give it a function that returns `42` and ask it to put a label on the result.
+<Excerpt source="scripts/oxc-cross/compose.yaml" lang="yaml" />
 
-Start on x64 Linux with [rustup](https://rustup.rs/), [nvm](https://github.com/nvm-sh/nvm), a C build toolchain, Clang, LLD and Python 3.11 or newer. I used Fedora 45. For the VM you'll need Docker Compose and access to KVM. If you already have this repo, skip the first three commands.
+The three mounts at the bottom do most of the interesting work.
+
+- **`/storage`** holds the virtual disk. Windows and Visual Studio survive a container replacement.
+- **`/shared`** exposes the Linux directory `stage/` to Windows as a writable network drive.
+- **`/oem`** gives Windows a script to run at the end of installation. That's where I hook in Visual Studio Build Tools.
+
+<DiagramDockur />
+
+There are two unrelated Zs here. The `:Z` in the Compose file tells the container engine to relabel the directory for SELinux on Fedora. Dockur picks the Windows drive letter independently.
+
+## Boot it on Linux
+
+You'll need an x86-64 Linux machine with access to `/dev/kvm` and `/dev/net/tun`, Docker Compose, Git and Python 3.11 or newer. I used Fedora with rootless Podman behind the Docker CLI. Allow 8 GB of RAM for the guest, space for a 64 GB virtual disk and several gigabytes of downloads.
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/filipkunc/FilipKuncCom.git
 cd FilipKuncCom
 git sparse-checkout set scripts/oxc-cross
-```
-
-From the repository root, run these once. Stay in `scripts/oxc-cross` for the rest of the Linux commands.
-
-```bash
 cd scripts/oxc-cross
-nvm install
-npm ci
-cargo install cargo-xwin --version 0.25.0 --locked
-```
 
-The example pins Node 26.8.2 and Rust 1.97.1. Rustup reads the extra targets from `rust-toolchain.toml`. The first build downloads the SDK. LLD may warn about missing debug symbols in Microsoft's libraries. Look for `Finished` at the end. `windows.sh` runs the command from the opening.
-
-```bash
-bash windows.sh
-file out/win/probe.win32-x64-msvc.node
-```
-
-```text
-out/win/probe.win32-x64-msvc.node: PE32+ executable for MS Windows 6.00 (DLL), x86-64, 8 sections
-```
-
-My first build imported `VCRUNTIME140.dll`. I wanted to try this on a clean Windows desktop, so the example's `.cargo/config.toml` links the Microsoft runtime statically. That costs about 109 KiB. Now I have a DLL and exactly the wrong operating system to try it on.
-
-## 2. Put Windows in a browser tab
-
-[Dockur](https://github.com/dockur/windows) starts a QEMU virtual machine inside a container. KVM runs it on the Linux CPU. The fun part is that the entire Windows installation, including the reboots, happens in a browser tab. My editor stays open next to it.
-
-<DiagramDockur />
-
-First check the Linux host. Both devices should exist and your user needs read and write access. My development sandbox hid them, so I ran these in a regular Fedora terminal.
-
-```bash
-ls -l /dev/kvm /dev/net/tun
-docker compose version
-```
-
-I used rootless Podman 6.2.1 with Docker Compose 5.1.2. The supplied configuration gives Windows four virtual CPUs, 8 GB of memory and a 64 GB virtual disk. Leave room for the Windows download too.
-
-**Prepare the shared folder on Linux.**
-
-```bash
-python3 prepare.py
-```
-
-Here's the part of the Python script that decides what Windows gets.
-
-<Excerpt source="scripts/oxc-cross/prepare.py" region="share" lang="python" />
-
-`prepare_node()` downloads the matching Windows `node.exe` and checks its SHA-256. The other two files are the DLL we just built and a tiny Node program. The script also generates a password once in `.env`, outside the share. Keep that file for the lifetime of the VM.
-
-**Start Windows.** The next command downloads and installs Windows 11 on first use.
-
-```bash
+python3 prepare.py --msvc
 docker compose up -d
 ```
 
-Open [localhost:8006](http://127.0.0.1:8006/). I could see the download percentage here while the container log still said “Downloading Windows 11”. When the log said “Windows started successfully”, I was looking at the installer. Let it reboot until you get a desktop. My first test ran about 14 minutes after I started the download.
+Open [localhost:8006](http://127.0.0.1:8006/) and leave the tab open through the Windows installer and its reboots. The first boot takes a while. You can follow the download with `docker compose logs -f`.
 
-While it installs, here's the part of `compose.yaml` that connects the two machines.
+While that's running, look inside `stage/`. The [Python helper](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/prepare.py) put four files there. It also generated a password in `.env`, outside the share.
 
-<Excerpt source="scripts/oxc-cross/compose.yaml" region="mounts" lang="yaml" />
-
-- `windows:/storage` keeps the virtual disk in a named volume. My dual-boot partition stays untouched.
-- `./stage:/shared:Z` makes the Linux folder visible as **Z:** in Windows. The final `:Z` is an SELinux option on Fedora. The matching letter is a coincidence.
-- `./oem` holds an optional first-install hook for the longer test suite. We'll run our first test by hand.
-
-## 3. Call the Rust function from Windows
-
-On the Windows desktop press **Win + R**, type `cmd` and press Enter. In that window, check the share.
-
-```bat
-dir Z:\
+```text
+stage/
+├── hello.c
+├── vs_buildtools.exe
+├── install-msvc.cmd
+└── msvc.cmd
 ```
 
-Look for `node.exe`, `hello.cjs` and `probe.win32-x64-msvc.node`. If Windows says it can't find the drive, this is the command that reconnected mine after a restart.
+The small `.exe` is Microsoft's bootstrapper. The big download happens inside Windows. On a fresh disk, [oem/install.bat](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/oem/install.bat) waits for the share and calls `Z:\msvc.cmd`. If the compiler is missing, [the installer script](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/install-msvc.cmd) checks the Microsoft signature and installs the Visual Studio 2022 C++ tools and Windows 11 SDK.
+
+You can check on Windows from your Linux terminal.
+
+```bash
+cat stage/msvc.log
+```
+
+The log appears when the script starts. Wait for the x64 environment message. If the installer returns `3010`, restart Windows. If you already had a Windows disk or the share never connected during setup, you can start the same installation manually in the next step.
+
+## Compile the file from the video
+
+Open **Command Prompt as administrator** in Windows. Try `dir Z:\`. On my machine Windows remembered the drive after a reboot but left it disconnected. This brought it back.
 
 ```bat
 net use Z: \\host.lan\Data
 ```
 
-Now run Node straight off the share. There's no npm install in Windows.
+Run `Z:\msvc.cmd` once in each new prompt. It sets the paths to the x64 compiler, headers and libraries for that shell.
+
+<figure class="media">
+  <img src={prompt} width="998" height="462" loading="lazy" alt="Windows reconnects drive Z and msvc.cmd initializes the Visual Studio 2022 x64 developer prompt." />
+  <figcaption>The x64 message means this prompt is ready for cl.exe.</figcaption>
+</figure>
+
+Here's the file you'll find in `stage/`. I printed the compiler version so I could tell which toolset I'd actually picked up.
+
+<Excerpt source="scripts/oxc-cross/hello.c" lang="c" />
+
+Go to a writable directory on the Windows disk and build it there.
 
 ```bat
-Z:\node.exe Z:\hello.cjs
+cd /d "%USERPROFILE%"
+cl /nologo Z:\hello.c && hello.exe
 ```
 
 ```text
-win32 x64 v26.8.2
-[ 'hit', 42 ]
+hello.c
+Hello from Windows!
+MSVC 19.44
 ```
 
-Where did `hit` come from? Here's the entire JavaScript program.
+Now edit **`stage/hello.c` on Linux**. Change Windows to Fedora and save. Back in the browser, press ↑ and Enter. You should see `Hello from Fedora!`. The source stayed on Linux. The object file and executable landed in your Windows profile.
 
-<Excerpt source="scripts/oxc-cross/hello.cjs" lang="js" />
-
-The function in the string just returns `42`. The addon parses the module, finds the exported function and appends an assignment. The new function wraps the old one and returns a pair. ES module imports see the replacement because the export is a live binding.
-
-## 4. Make the edit from the video
-
-Back in your Linux editor, open `src/lib.rs`. Find `'hit'` in the string passed to `format!` and change it to `'Hello from Fedora'`. Save, then run these two commands in the Linux terminal.
+That's the part I wanted to keep. I can now drop another C or C++ file into the same folder and try it with MSVC while I'm still working on it.
 
 ```bash
-bash windows.sh
-python3 prepare.py
+docker compose stop
+docker compose start
 ```
 
-In Windows, press the up arrow to recall `Z:\node.exe Z:\hello.cjs` and run it again.
+Keep the named volume and the matching `.env`. The next start boots the installed machine. A colleague can use the same files to provision a fresh one. Compose pins the Dockur container, but Microsoft updates the Windows media and Build Tools downloads, so two fresh installs can pick up different patches.
 
-```text
-win32 x64 v26.8.2
-[ 'Hello from Fedora', 42 ]
-```
+## Where would I build a Node addon?
 
-That's the loop I wanted. I changed Rust on Fedora, left the JavaScript alone and watched the answer change in Windows. **Change the label back to `'hit'` before the next section.** The assertions check that exact string.
+The reason I needed Windows in the first place was a [native Node addon](/posts/native-node-addons). It uses [Oxc to parse JavaScript](/posts/patching-esm) and wrap an exported function. My quick test gives it a function that returns `42`. After the rewrite, calling it returns `['hit', 42]`.
 
-If you're stopping here, `docker compose stop` releases the guest memory. Use `docker compose start` to pick up where you left off. I keep the volume around between sessions.
+With [napi-rs](https://napi.rs) I can build the Windows DLL right on Fedora.
 
-## Could I ship one Wasm file instead?
+<Excerpt source="scripts/oxc-cross/windows.sh" lang="bash" />
 
-The first test loaded the DLL by filename. Most users of a napi-rs package will go through a generated `index.js` instead. That loader can fall back to WebAssembly. A broken native addon could pass a test that only checks the answer.
+Here `msvc` names the Windows ABI. Rust generates the machine code. On Linux, [cargo-xwin](https://github.com/rust-cross/cargo-xwin) supplies Microsoft's runtime libraries and SDK, and LLD links the DLL. In the VM, Rust can use Visual Studio's own `link.exe`. Neither path uses MinGW.
+
+Now that I had both options I timed the same release build, changed one Rust string and timed the rebuild.
+
+| Building the Windows addon | Clean | After an edit |
+| --- | ---: | ---: |
+| Fedora | 18.16 s | 2.16 s |
+| Fedora, four Cargo jobs | 19.75 s | 2.16 s |
+| Windows 11 VM, four vCPUs | 41.75 s | 4.12 s |
+
+Those are medians of three builds with dependencies already downloaded. My Ryzen 9 3900X has 24 logical CPUs. Limiting Cargo to four jobs barely changed the rebuild. The VM, filesystem and linker still differ, so this doesn't tell me how fast Windows would be in dual boot.
+
+I also [tried Visual Studio 2026 alongside 2022](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#add-visual-studio-2026-alongside-2022). With both installed, the guest rebuild took 4.78 s with 2022 and 4.91 s with 2026. Repeating the 2022 run alone moved the result more than changing toolsets did.
+
+## Why bother if I can ship WebAssembly?
+
+One Wasm build ran on both machines. That's a pretty good argument for skipping the platform-specific binaries. I wanted to know what I'd pay for that convenience.
 
 <DiagramAddonPaths />
 
-I wanted to run both paths on both operating systems. On Linux, with the original Rust string restored, build the full example and run the host tests.
+I ran the same Rust transform in Node 26.8.2, alternating between a native addon for each platform and the same Wasm file. Windows loaded the DLL built on Fedora. Here are the median numbers of transforms per second once the process warmed up.
 
-```bash
-npm run build
-npm test
-```
-
-This builds the Windows addon again, two Linux variants and a single `wasm32-wasip1-threads` module. Each build has its own output directory and Cargo cache. Sharing the cache made Cargo recompile dependencies when I switched toolchains.
-
-The build also puts `guest.cmd` and `demo.tar` in the share. In the **Windows** prompt run the suite.
-
-```bat
-Z:\guest.cmd
-```
-
-If newly added files don't show up, close anything using Z:, run `net use Z: /delete` and reconnect with the earlier `net use` command. The batch file copies the archive and Node to a fresh directory on C: before timing. Wait for `Benchmark complete`, then check the results back on **Linux**.
-
-```bash
-node verify-guest.cjs
-```
-
-The verifier matches the guest log and every timed sample against the files I just built. I once ran it after rebuilding but before rerunning Windows. It rejected the previous run's perfectly green log.
-
-## Prove which backend ran
-
-I start a fresh Node process outside the checkout for each backend. One directory contains only the generated loader and the local addon. The other contains the loader, WASI wrapper, worker, release Wasm file and runtime dependencies.
-
-<Excerpt source="scripts/oxc-cross/sample.cjs" region="load" lang="js" />
-
-As a negative test I copied the Linux addon into the fallback directory. The transform still worked. The assertion failed with `Didn't load …/wasi/probe.wasi.cjs`. There's a second choice inside the wrapper. It prefers a `.debug.wasm` file if present, so I leave that file out when I pack the archive.
-
-## What the timer measures
-
-The example comes from the same problem as [wrap-esm-lambda](https://github.com/filipkunc/wrap-esm-lambda/tree/a254a95/packages/engine-oxc). In [Patching ESM imports](/posts/patching-esm) I changed what a module imports. Here I want to change what an importer sees when it calls an export. The fixture has two convincing occurrences of `export function handler`.
-
-<Excerpt source="scripts/oxc-cross/fixture.mjs" lang="js" />
-
-Only one is a declaration. Oxc gives me the top-level statements. The `#[napi]` attribute exposes the Rust function to Node.
-
-<Excerpt source="scripts/oxc-cross/src/lib.rs" region="transform" lang="rust" />
-
-The outer arrow captures the old function before the assignment. Calling `handler` by name inside the wrapper would call the wrapper again. The newline gets out of the trailing comment. I reject parser diagnostics, missing exports and unsupported bindings such as `export const handler`, which would throw on reassignment.
-
-The tests import only the trusted fixture. The benchmark stops at the returned string.
-
-## What the portable build costs
-
-For the native versus Wasm comparison I'm using the original 2022 builds and Node 26.8.2 in both environments. The Windows guest checks the Linux-produced DLL against the manifest and the Wasm hash starts with `f055ddda895e` on both machines. The [raw samples, hashes and container digests](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross/results) go with this run.
-
-The Wasm file itself is just 756,056 bytes. The generated wrapper also needs a worker, the napi-rs runtime and its dependencies. I installed only production dependencies into an empty staging directory. The six packages are JavaScript and can travel with the module. The complete uncompressed directory, including package metadata, is **10,920,128 bytes**. The Linux native loader and addon are 1,162,166 bytes together. The Windows pair is 1,095,838 bytes. All three counts exclude Node and the test harness.
-
-On Linux I used `npm run --silent bench`. The Windows batch file runs the same harness. I measured twelve fresh processes per backend, alternating which ran first. Load is wall time in `require`, after hashing the artifact. It excludes process startup and isn't a cold disk read. First call is one transform. Then I discard 2,000 calls and time 50,000 more on the same 125-byte input. Each cell gives the median and the observed range.
-
-| Platform and backend | Load (ms) | First transform (ms) | Warm transforms/s |
+| Platform | Native | Wasm | Native speedup |
 | --- | ---: | ---: | ---: |
-| Fedora native | 1.53 (1.40–1.90) | 0.050 (0.033–0.064) | 781k (661–820k) |
-| Fedora WASI | 32.28 (29.48–36.11) | 3.85 (3.66–5.21) | 232k (220–243k) |
-| Windows native | 2.00 (1.94–2.50) | 0.103 (0.090–0.147) | 707k (678–716k) |
-| Windows WASI | 34.62 (32.91–48.17) | 4.56 (4.51–4.71) | 225k (208–231k) |
+| Fedora | 781,000 | 232,000 | **3.4×** |
+| Windows 11 VM | 707,000 | 225,000 | **3.1×** |
 
-Compare the two Fedora rows with each other, then the two Windows rows. On each system I paid about 30 ms extra to load the portable version. For a command that transforms one file and exits, that's most of the cost right there. In a long-lived process the native path handled about 3.4 times as many calls per second on Fedora and 3.1 times as many in the guest. The fixture is tiny. Moving strings across the boundary is part of every call, so I wouldn't extrapolate those ratios to parsing a megabyte of JavaScript.
+For a command that processes one file and exits, I'd look at startup first. In Windows, loading the addon took **2 ms**. Loading the Wasm version took **35 ms**, before either had parsed a line of JavaScript.
 
-## Where to run the compiler
+I used twelve fresh processes per backend, discarded 2,000 warm-up calls and timed 50,000 more in each. The input was just 125 bytes. Passing strings between JavaScript and Rust is part of that measurement. I'd run it again with real project files before assuming a threefold gain on a large module.
 
-Once Windows is sitting in a tab, why bother cross-compiling? I installed Visual Studio Build Tools and Rust in the guest to see how quickly I could make the same edit there.
+The [example README](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#optional-rust-addon) has the build and benchmark commands, along with the [raw measurements](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross/results).
 
-You can skip these installs if you only want to test the Linux build. To reproduce the timing comparison, start with the full build above. On Fedora run `bash prepare-tools.sh`. In an administrator command prompt in Windows run `Z:\build-here.cmd`. Watch `stage/build.log` on Linux. When it finishes, run `node compare.cjs` on Fedora. The [example README](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#optional-windows-compiler-comparison) has the extra four-job run and both toolset configurations.
-
-Both machines run the same script. It makes three fresh copies of the crate per configuration. For each one it builds from an empty target directory, changes the string `'hit'` to `'edited'` in Rust, then builds again with the dependencies still compiled. Cargo runs offline. The clock includes starting the napi CLI, compiling, linking and generating the loader. It excludes provisioning, file transfer and testing. This is a release rebuild after an edit, with the same Cargo release profile.
-
-<Excerpt source="scripts/oxc-cross/compare.cjs" region="clock" lang="js" />
-
-Here's the part I care about while editing. All three rows use the VS 2022 runtime and produce a Windows x64 addon. The numbers are seconds, median of three with the range in parentheses.
-
-| Build machine | Clean release | After one Rust edit |
-| --- | ---: | ---: |
-| Fedora, default parallelism | 18.16 (18.10–18.19) | 2.16 (2.13–2.19) |
-| Fedora, four Cargo jobs | 19.75 (19.41–20.03) | 2.16 (2.13–2.18) |
-| Windows 11 in Dockur, four vCPUs | 41.75 (38.87–50.08) | 4.12 (4.00–4.25) |
-
-The host is a Ryzen 9 3900X with 24 logical CPUs. Was I just starving the VM of CPU time? Limiting Cargo to four jobs on Fedora added about a second and a half to a clean build and barely moved the rebuild. That still leaves different filesystems, linkers, background work and a VM in the comparison. I wouldn't use these numbers to predict the result of booting Windows on the same hardware.
-
-In the guest I also loaded each edited DLL in a new Node process and checked for `['edited', 42]`. Closing that process lets Windows release the DLL. In the cross-build loop the Linux linker can write a new DLL even while Windows is using the previous copy.
-
-The difference after an edit is **about two seconds**. It's easy to spend more than that copying Node and unpacking dependencies over the share. The test script deliberately pays that cost for isolation. For a tight loop I'd keep the runtime installed on C: and copy only the changed addon into a fresh directory with its loader. That also explains why I copied the files to C: before measuring the cost of loading them.
-
-## What changes with Visual Studio 2026?
-
-The target name ends in `msvc`. Does that mean Microsoft's C++ compiler generated the code? Rust's LLVM backend generated the machine code in both builds. On Fedora, `cargo-xwin` supplies Microsoft's libraries and LLD links the DLL. In Windows, the Visual Studio installation supplies both the libraries and `link.exe`. There's no MinGW step.
-
-I installed [Build Tools 2026](https://learn.microsoft.com/en-us/cpp/overview/what-s-new-for-msvc) next to 2022. The 2026 channel gave me MSVC 14.52.37025 in Windows and the 14.52 CRT on Linux, up from 14.44. The first cross-build also picked up SDK 28000. To keep the SDK constant I rebuilt with these settings.
-
-<Excerpt source="scripts/oxc-cross/vs2026.sh" region="selection" lang="bash" />
-
-The separate cache matters. I can check the package names in `out/xwin-18-26100/xwin/DONE` without disturbing the old tools. In Windows I call the selected installation's `vcvars64.bat` with `10.0.26100.0` and give Cargo the full path to its x64 linker. Just installing two versions tells me very little about which one Rust picked.
-
-I repeated the same three clean builds and edits. The [reproduction steps](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#add-visual-studio-2026-alongside-2022) keep the new test archive under `Z:\2026`.
-
-| Build machine with 2026 tools | Clean release (s) | After one Rust edit (s) |
-| --- | ---: | ---: |
-| Fedora, default parallelism | 18.34 (18.16–18.93) | 2.23 (2.18–2.24) |
-| Fedora, four Cargo jobs | 19.44 (19.24–19.79) | 2.18 (2.13–2.22) |
-| Windows 11 in Dockur, four vCPUs | 41.96 (41.49–50.84) | 4.91 (4.86–5.01) |
-
-I switched the VM back to the 2022 linker and repeated the three pairs with both toolsets installed. The clean median was **40.03 s** (39.99–42.51) and the edit took **4.78 s** (4.76–4.99). That same 2022 rebuild had taken 4.12 s in my original run. The variation between runs with one toolset was bigger than the 0.13 s gap between toolsets. I wouldn't pick a compiler based on that gap.
-
-I also ran both Linux-built DLLs in the same guest. Both passed. The new one grew by exactly 7 KiB, from 1,071,104 to 1,078,272 bytes, and [the four imported DLLs stayed the same](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/results/cross-toolsets.txt). Across twelve processes per build the median load moved from 2.02 to 2.03 ms. Warm throughput went from 703k calls/s (602–741k) to 723k (612–768k). Those ranges overlap too.
-
-## One more target hiding in the Linux build
-
-Back on Fedora the host has glibc 2.44. The [Lambda Node 22 and 24 images](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-image.html) both use Amazon Linux 2023 with glibc 2.34. Node-API compatibility tells me nothing about which versioned libc symbols the linker picked up.
-
-The full build produces two files called `probe.linux-x64-gnu.node`. One uses the host linker. For the other I added `--use-napi-cross` to the same napi-rs command. I kept both so I could check the symbols they actually need.
-
-```bash
-readelf --version-info out/linux/probe.linux-x64-gnu.node
-readelf --version-info out/gnu/probe.linux-x64-gnu.node
-```
-
-With the two Lambda images cached locally, `bash lambda.sh` checks the dependencies and runs the same test in each image.
-
-| Linker for x86_64-unknown-linux-gnu | Highest GLIBC reference | Node 22.23.2 | Node 24.20.0 |
-| --- | --- | --- | --- |
-| Fedora host | 2.34 | passed | passed |
-| napi-rs GNU cross toolchain | 2.14 | passed | passed |
-
-The cross toolchain targets glibc 2.17. This particular binary only referenced versions through 2.14. Both builds needed libgcc_s, libm, libc and the dynamic loader. The cross build also listed librt, libpthread and libdl. A symbol scan alone can't tell me what's installed on the other end.
-
-The [smoke test](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/lambda.sh) streams each addon directly into each container and checks the transformed export returns `['hit', 42]`. That covers two Node releases on one glibc baseline. I haven't tested an older libc or deployed either build to Lambda.
-
-## What I'd keep
-
-For this addon I'd keep the compiler on Linux and the Windows volume around for tests. The part that replaced dual boot for me was seeing Windows Node load the exact DLL I'd just linked, while the editor and all my Linux processes stayed where they were. Building inside the guest is still useful when I want to reproduce a problem with Microsoft's linker. For a second check I can hand the same staged files to a Windows CI runner or boot into Windows and run the batch file there.
-
-And I'd keep the Wasm test. It's a way to run the transform on a machine I haven't built a native package for. It's also the reason I check which module loaded every single time I test a native build.
+For this transform I'd keep the native build. I'd compile it on Fedora and use Windows to answer the question the cross-compiler can't. Does Windows Node actually load the DLL and give me `['hit', 42]`? It did, and my editor was right where I left it.

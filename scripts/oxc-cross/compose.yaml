@@ -14,12 +14,10 @@ services:
       - NET_ADMIN
     ports:
       - "127.0.0.1:8006:8006"
-    # #region mounts
     volumes:
       - windows:/storage
       - ./stage:/shared:Z
       - ./oem:/oem:ro,Z
-    # #endregion
     stop_grace_period: 2m
 volumes:
   windows:
