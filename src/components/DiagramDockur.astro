@@ -12,15 +12,15 @@
         <rect class="box" x="20" y="60" width="180" height="52" rx="7" />
         <text class="box-label" x="110" y="86">{i ? 'Desktop' : 'Browser tab'}</text>
         <rect class="box" x="20" y="140" width="180" height="52" rx="7" />
-        <text class="box-label box-code" x="110" y="166">{i ? 'Z:\\' : 'stage/'}</text>
+        <text class="box-label box-code" x="110" y="166">{i ? 'Z:\\hello.c' : 'stage/hello.c'}</text>
       </g>
     ))}
     <path class="edge" d="M202 86H438" marker-end="url(#dockur-tip)" />
     <path class="edge" d="M202 166H438" marker-end="url(#dockur-tip)" />
-    <text class="edge-label" x="320" y="76">localhost:8006</text>
+    <text class="edge-label" x="320" y="76">127.0.0.1:8006</text>
     <text class="edge-label" x="320" y="156">/shared</text>
   </svg>
-  <figcaption>The browser shows the desktop. The files travel through the share.</figcaption>
+  <figcaption>Windows can write the results back to <code>stage/</code> even if I close the browser.</figcaption>
 </figure>
 
 <style>

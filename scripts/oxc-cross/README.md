@@ -9,9 +9,11 @@ python3 prepare.py --msvc
 docker compose up -d
 ```
 
-Open http://127.0.0.1:8006/ and let Windows finish its reboots. On first installation oem/install.bat looks for the staged msvc.cmd and logs setup to stage/msvc.log. Wait for the x64 environment message. If setup reports 3010, restart Windows. On an existing disk or if the share was unavailable, the next command can also perform the installation.
+Open http://127.0.0.1:8006/ and let Windows finish its reboots. On first installation oem/install.bat looks for the staged msvc.cmd and logs setup to stage/msvc.log. Wait for the x64 environment message. If setup reports 3010, restart Windows.
 
-Open Command Prompt as administrator in Windows. If the share is missing run `net use Z: \\host.lan\Data`. Initialize each new prompt before using cl.
+If setup skipped the installation, for example on an existing Windows disk, run `Z:\msvc.cmd` once in an administrator prompt to install Build Tools.
+
+For the build, open Command Prompt in Windows. If the share is missing, run `net use Z: \\host.lan\Data` in the same prompt. Run `Z:\msvc.cmd` once per prompt to set up the compiler.
 
 ```bat
 cd /d "%USERPROFILE%"
