@@ -1,0 +1,114 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+type Props = Pick<CollectionEntry<'posts'>['data'], 'pubDate' | 'authorship'>;
+
+const { pubDate, authorship } = Astro.props;
+const date = pubDate.toISOString().slice(0, 10);
+const credits = {
+  filip: { label: 'Written by Filip Kunc', icon: '/apple-touch-icon.png' },
+  'with-codex': { label: 'Written with Codex', icon: '/img/writing/codex.svg' },
+  'with-claude': { label: 'Written with Claude', icon: '/img/writing/claude.svg' },
+};
+const { label, icon } = credits[authorship];
+---
+
+<div class="byline post-meta">
+  <time datetime={date}>{date}</time>
+  <details class="writing-credit" name="writing-credit">
+    <summary aria-label={label}>
+      <span class="mark" style={{ backgroundImage: `url(${icon})` }}></span>
+    </summary>
+    <a href="/about#writing">{label}</a>
+  </details>
+</div>
+
+<script>
+  // Tapping the icon works without JavaScript.
+  const credits = document.querySelectorAll<HTMLDetailsElement>('.writing-credit');
+  for (const credit of credits) {
+    const summary = credit.querySelector('summary')!;
+    const note = credit.querySelector('a')!;
+    credit.addEventListener('toggle', () => {
+      if (!credit.open) return;
+      const roomBelow = window.innerHeight - credit.getBoundingClientRect().bottom;
+      credit.classList.toggle('above', roomBelow < note.offsetHeight);
+    });
+    credit.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') credit.open = true;
+    });
+    // On the post list the mouse crosses the date on its way to the link.
+    credit.closest<HTMLElement>('.byline')!.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse' && !credit.querySelector(':focus-visible')) credit.open = false;
+    });
+    summary.addEventListener('focus', () => {
+      if (summary.matches(':focus-visible')) credit.open = true;
+    });
+    credit.addEventListener('focusout', (event) => {
+      if (!credit.contains(event.relatedTarget as Node | null)) credit.open = false;
+    });
+  }
+  document.addEventListener('pointerdown', (event) => {
+    for (const credit of credits) {
+      if (credit.open && !credit.contains(event.target as Node)) credit.open = false;
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const credit of credits) {
+      if (!credit.open) continue;
+      if (credit.matches(':focus-within')) credit.querySelector('summary')?.focus();
+      credit.open = false;
+    }
+  });
+</script>
+
+<style>
+  .byline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  details { position: relative; }
+  summary {
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin-block: -0.2rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 0.35rem;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline: 2px solid var(--link); }
+  .mark {
+    width: 1.25em;
+    height: 1.25em;
+    background: center / contain no-repeat;
+  }
+  details[open] .mark { transform: scale(1.12); }
+  @media (prefers-reduced-motion: no-preference) {
+    .mark { transition: transform 120ms ease-out; }
+  }
+  a {
+    position: absolute;
+    z-index: 3;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.45rem;
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: 0 3px 12px #0002;
+    font-size: 0.85rem;
+  }
+  .above a { top: auto; bottom: 100%; }
+  @media (min-width: 40rem) {
+    :global(.post-list) a { left: auto; right: 0; transform: none; }
+  }
+</style>

@@ -1,0 +1,102 @@
+---
+// Local clock times from the original Dockur run, truncated to seconds.
+// The last event is the host birth time of stage/win32.json (stat -c %w),
+// which guest.cmd copies to the share after a successful benchmark.
+const events = [
+  {
+    time: '13:05:27',
+    title: 'Compose starts Dockur',
+    detail: 'The Linux container has QEMU and the scripts to set up the VM.',
+    icon: 'dockur',
+  },
+  {
+    time: '13:05:35',
+    title: 'Dockur downloads Windows',
+    detail: 'It requests Windows 11 from Microsoft and downloads the installer.',
+    icon: 'windows11',
+  },
+  {
+    time: '13:08:35',
+    title: 'Dockur prepares the installer and disk',
+    detail: 'It adds drivers, supplies answers in win11x64.xml and creates a 64 GB virtual disk.',
+    icon: 'drive-harddisk',
+  },
+  {
+    time: '13:08:39',
+    title: 'QEMU boots the installer',
+    detail: 'Windows Setup takes over inside the VM.',
+    icon: 'qemu',
+  },
+  {
+    time: '13:08:49',
+    title: 'Dockur prints the browser address',
+    detail: 'At 127.0.0.1:8006 I can watch Windows install and reboot.',
+    icon: 'chrome',
+  },
+  {
+    time: '13:18:56',
+    title: 'Windows sends back a result',
+    detail: 'My Node benchmark finishes in the VM. Fedora sees win32.json appear in the shared folder.',
+    icon: 'folder-publicshare',
+  },
+];
+---
+
+<figure class="media first-boot">
+  <figcaption>First boot · Local time <a href="/img/dockur/credits.txt">Icon credits</a></figcaption>
+  <ol>
+    {events.map(({ time, title, detail, icon }) => (
+      <li>
+        <time>{time}</time>
+        <span class={icon} aria-hidden="true" style={{ backgroundImage: `url(/img/dockur/${icon}.svg)` }}></span>
+        <div><strong>{title}</strong>{detail}</div>
+      </li>
+    ))}
+  </ol>
+</figure>
+
+<style>
+  .first-boot { border-block: 1px solid var(--rule); padding: 1rem 0; }
+  .first-boot figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin: 0 0 1rem;
+  }
+  ol { margin: 0; padding: 0; list-style: none; }
+  li {
+    display: grid;
+    grid-template-columns: max-content 2.4rem 1fr;
+    column-gap: 1rem;
+    position: relative;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  li:not(:last-child) { padding-bottom: 1.2rem; }
+  li:not(:last-child)::before {
+    content: '';
+    grid-column: 2 / 3;
+    position: absolute;
+    inset: 2.4rem 50% 0 auto;
+    border-left: 1px solid var(--rule);
+  }
+  time { font: 0.85rem/2.4rem ui-monospace, monospace; }
+  span {
+    width: 2.4rem;
+    height: 2.4rem;
+    background: center / 1.9rem auto no-repeat;
+  }
+  /* Match the visible sizes of the edge-to-edge logo and padded desktop icons. */
+  .windows11 { background-size: 1.625rem; }
+  .drive-harddisk, .folder-publicshare { background-size: 2.25rem; }
+  .qemu, .drive-harddisk { filter: drop-shadow(0 0 0.7px var(--fg)); }
+  strong { display: block; font-size: 1rem; }
+  @media (max-width: 520px) {
+    li { grid-template-columns: 2.4rem 1fr; column-gap: 0.75rem; }
+    li:not(:last-child)::before, span { grid-column: 1 / 2; }
+    span { grid-row: 1 / 3; }
+    time { line-height: 1.5; color: var(--muted); }
+    div { grid-column: 2; }
+  }
+</style>
