@@ -1,0 +1,88 @@
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+  packages: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, c-cpp, javascript-typescript, python, rust]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ matrix.language == 'rust' && github.event_name == 'pull_request' && 2 || 1 }}
+
+      # Compare the PR merge commit to its first parent (the base). Using
+      # git avoids the 300-file limit of workflow path filters. Only skip
+      # on a successful empty diff, including both sides of renames.
+      - name: Check for Rust inputs
+        id: changes
+        if: matrix.language == 'rust' && github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet --no-renames HEAD^1 HEAD -- \
+            '*.rs' 'Cargo.toml' 'Cargo.lock' '*/Cargo.toml' '*/Cargo.lock' \
+            'rust-toolchain*' '*/rust-toolchain*' '.cargo/*' '*/.cargo/*' \
+            'scripts/collab-board/*.html' '.github/workflows/codeql.yml' '.github/codeql/*'
+          then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+            echo 'No Rust inputs changed. Full scans still run on main and weekly.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Identify the Rust toolchain
+        id: rust
+        if: matrix.language == 'rust' && steps.changes.outputs.skip != 'true'
+        run: echo "version=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      # Only main populates the cache. Keep generated files outside the
+      # source tree and let the extractor rebuild when inputs change.
+      - uses: actions/cache/restore@v6
+        id: cargo
+        if: matrix.language == 'rust' && steps.changes.outputs.skip != 'true'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ runner.temp }}/codeql-cargo-target
+          key: codeql-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', '**/rust-toolchain*', '**/.cargo/config*') }}
+
+      - uses: github/codeql-action/init@v4
+        if: steps.changes.outputs.skip != 'true'
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          dependency-caching: true
+
+      - uses: github/codeql-action/analyze@v4
+        if: steps.changes.outputs.skip != 'true'
+        env:
+          CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR: ${{ runner.temp }}/codeql-cargo-target
+        with:
+          category: /language:${{ matrix.language }}
+
+      - uses: actions/cache/save@v6
+        if: matrix.language == 'rust' && github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ runner.temp }}/codeql-cargo-target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
