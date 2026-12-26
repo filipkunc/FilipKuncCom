@@ -158,9 +158,9 @@ One Wasm build ran on both machines. That's a pretty good argument for skipping 
 
 <DiagramAddonPaths />
 
-I ran the same Rust transform in Node 26.8.2, alternating between a native addon for each platform and the same Wasm file. Windows loaded the DLL built on Fedora. Here are the median numbers of transforms per second once the process warmed up.
+I ran the same Rust transform in Node 26.8.2, alternating between a native addon for each platform and the same Wasm file. Windows loaded the DLL built on Fedora. Each call transforms the same JavaScript source. The table shows median throughput after warm-up.
 
-| Platform | Native | Wasm | Native speedup |
+| Platform | Native (calls/s) | Wasm (calls/s) | Faster by |
 | --- | ---: | ---: | ---: |
 | Fedora | 781,000 | 232,000 | **3.4×** |
 | Windows 11 VM | 707,000 | 225,000 | **3.1×** |
