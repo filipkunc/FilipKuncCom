@@ -1,0 +1,29 @@
+<figure class="diagram dockur">
+  <svg viewBox="0 0 640 220" role="img" aria-label="On Fedora, the browser connects to the Windows desktop through port 8006. The stage directory reaches the Windows Z drive separately through Dockur's shared folder.">
+    <defs>
+      <marker id="dockur-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7">
+        <path d="M0 0L10 5 0 10Z"/>
+      </marker>
+    </defs>
+    {['Fedora', 'Windows 11'].map((name, i) => (
+      <g transform={`translate(${i * 420}, 0)`}>
+        <rect class="box" x="6" y="6" width="208" height="208" rx="14" />
+        <text class="box-label heading" x="110" y="34">{name}</text>
+        <rect class="box" x="20" y="60" width="180" height="52" rx="7" />
+        <text class="box-label" x="110" y="86">{i ? 'Desktop' : 'Browser tab'}</text>
+        <rect class="box" x="20" y="140" width="180" height="52" rx="7" />
+        <text class="box-label box-code" x="110" y="166">{i ? 'Z:\\' : 'stage/'}</text>
+      </g>
+    ))}
+    <path class="edge" d="M202 86H438" marker-end="url(#dockur-tip)" />
+    <path class="edge" d="M202 166H438" marker-end="url(#dockur-tip)" />
+    <text class="edge-label" x="320" y="76">localhost:8006</text>
+    <text class="edge-label" x="320" y="156">/shared</text>
+  </svg>
+  <figcaption>The browser shows the desktop. The files travel through the share.</figcaption>
+</figure>
+
+<style>
+  figure.dockur .box-label, figure.dockur .edge-label { font-size: 19px; text-anchor: middle; }
+  figure.dockur .heading { font-weight: 650; }
+</style>

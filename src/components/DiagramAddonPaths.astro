@@ -1,0 +1,28 @@
+<figure class="diagram bindings">
+  <svg viewBox="0 0 640 224" role="img" aria-label="The same JavaScript calls the generated loader in two separate Node processes. With the local addon present it loads the DLL. With it missing the WASI wrapper loads WebAssembly.">
+    <defs>
+      <marker id="addon-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7">
+        <path d="M0 0L10 5 0 10Z"/>
+      </marker>
+    </defs>
+    <rect class="box" x="6" y="71" width="160" height="82" rx="10" />
+    <text class="box-label box-code" x="86" y="100">index.js</text>
+    <text class="box-label note" x="86" y="127">napi-rs loader</text>
+    <path class="edge" d="M166 112 H199 V56 H369" marker-end="url(#addon-tip)" />
+    <path class="edge" d="M199 112 V168 H369" marker-end="url(#addon-tip)" />
+    <text class="box-label" x="282" y="35">DLL present</text>
+    <text class="box-label" x="282" y="147">DLL omitted</text>
+    {['Native', 'WASI'].map((name, i) => (
+      <g transform={`translate(0,${i * 112})`}>
+        <rect class="box" x="372" y="15" width="262" height="82" rx="10" />
+        <text class="box-label" x="503" y="43">{name}</text>
+        <text class="box-label box-code note" x="503" y="70">{i ? '.wasi.cjs → .wasm' : '.node'}</text>
+      </g>
+    ))}
+  </svg>
+  <figcaption>One fresh Node process for each path. The fallback directory has no native package.</figcaption>
+</figure>
+<style>
+  figure.bindings .box-label { font-size: 19px; }
+  figure.bindings .note { fill: var(--muted); font-size: 17px; }
+</style>

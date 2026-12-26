@@ -13,136 +13,232 @@ og:
 ---
 
 import Excerpt from '../../../components/Excerpt.astro';
+import DiagramDockur from '../../../components/DiagramDockur.astro';
+import DiagramAddonPaths from '../../../components/DiagramAddonPaths.astro';
 import recording from './guest.webm';
 import poster from './guest.jpg?url';
 
-I dual boot. That works fine when I want to spend the afternoon in Windows. It's a fairly expensive way to answer “does this DLL load?” halfway through editing Rust on Linux. And on a machine with just Linux installed I don't even have that option.
+I dual boot. That works fine when I want to spend the afternoon in Windows. It’s a long way to go to find out whether one DLL loads.
 
-The loop I wanted was to save a file in Fedora, compile there, switch to a browser tab and run the Windows test. Then change one line in Rust and do it again. [Dockur](https://github.com/dockur/windows) gives me the browser tab. Windows runs in a local QEMU virtual machine with KVM acceleration. The container starts the VM and takes care of installation, networking and the console.
+Now I edit Rust on Fedora and run the Windows build in a browser tab. Watch the word before `42`.
 
-<figure>
+<figure class="media">
   <video controls preload="metadata" playsinline src={recording} poster={poster} />
   <figcaption>
-    Windows 11 running the Linux build twice, once through the native loader and once
-    through WASI. I cut eleven seconds of waiting for the benchmark.
+    Left, a replay of my Rust edit and build on Fedora. Right, the Windows 11 guest
+    running the same JavaScript twice. I trimmed the wait between commands.
   </figcaption>
 </figure>
 
-That leaves two questions. Once I have a working Windows machine in a tab, how much would it cost to **compile there** too? And if I'm already using [napi-rs](https://napi.rs), how much of this can I skip by shipping **one Wasm file**?
+The entire [napi-rs](https://napi.rs) cross-build fits in three lines.
 
-## Give the addon something observable to do
+<Excerpt source="scripts/oxc-cross/windows.sh" lang="bash" />
 
-In [Patching ESM imports](/posts/patching-esm) I changed what a module imports. Here I want to change what an importer sees when it calls an export. It's a small piece of the problem behind [wrap-esm-lambda](https://github.com/filipkunc/wrap-esm-lambda/tree/a254a95/packages/engine-oxc). Its [CI](https://github.com/filipkunc/wrap-esm-lambda/blob/a254a95/.github/workflows/CI.yml) builds the Windows addon on Windows.
+The target picks the Windows x64 MSVC ABI. `--cross-compile` sends the build through [cargo-xwin](https://github.com/rust-cross/cargo-xwin), which fetches Microsoft's runtime libraries and Windows SDK. Rust generates the machine code and LLD links it. The result is a regular Windows DLL with the `.node` extension Node expects.
 
-<Excerpt source="scripts/oxc-cross/fixture.mjs" lang="js" />
+## 1. Build the DLL on Linux
 
-There are two convincing occurrences of `export function handler` and only one declaration. [Oxc](https://oxc.rs) gives me the top-level statements. If one of them directly exports a function named `handler`, I append a single assignment.
+You can follow along with [the example in this repository](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross). It's a small Rust crate that wraps the [Oxc](https://oxc.rs) JavaScript parser. We'll give it a function that returns `42` and ask it to put a label on the result.
 
-<Excerpt source="scripts/oxc-cross/src/lib.rs" region="transform" lang="rust" />
+Start on x64 Linux with [rustup](https://rustup.rs/), [nvm](https://github.com/nvm-sh/nvm), a C build toolchain, Clang, LLD and Python 3.11 or newer. I used Fedora 45. For the VM you'll need Docker Compose and access to KVM. If you already have this repo, skip the first three commands.
 
-The outer arrow captures the old function *before* the assignment. Calling `handler` by name inside the wrapper would call the wrapper again. An ES module export is a live binding, so the importer sees the replacement. The newline gets out of the trailing comment and the semicolon separates the expression from the preceding statement.
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/filipkunc/FilipKuncCom.git
+cd FilipKuncCom
+git sparse-checkout set scripts/oxc-cross
+```
 
-This is deliberately a toy wrapper for ordinary synchronous calls. It changes the return type, doesn't preserve a receiver and makes no attempt to follow re-exports. Even a perfectly legal `export const handler` has to be rejected here because the appended assignment would throw. I check the parser diagnostics before looking for a declaration, since a parser can recover a tree from broken input.
-
-<Excerpt source="scripts/oxc-cross/sample.cjs" region="behavior" lang="js" />
-
-Only the fixture I wrote goes through dynamic import. The benchmark stops at the returned string.
-
-## Build four times on Fedora
-
-The [standalone example](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross) is one Rust `cdylib`. Its build script calls `napi_build::setup()`. The `#[napi]` attribute exposes the function to Node. If you followed [Three languages, one debugger](/posts/three-languages-one-debugger), this time you can go straight from JavaScript to Rust.
-
-I used Fedora 45 x64, rustup with Rust 1.97.1, LLVM 23.1.8 including Clang and LLD, and Node 26.8.2. Read [cargo-xwin's Microsoft license notice](https://github.com/rust-cross/cargo-xwin) before running this. It downloads the CRT and Windows SDK and assumes acceptance of the linked terms.
+From the repository root, run these once. Stay in `scripts/oxc-cross` for the rest of the Linux commands.
 
 ```bash
 cd scripts/oxc-cross
 nvm install
-cargo install cargo-xwin --version 0.25.0 --locked
 npm ci
+cargo install cargo-xwin --version 0.25.0 --locked
+```
+
+The example pins Node 26.8.2 and Rust 1.97.1. Rustup reads the extra targets from `rust-toolchain.toml`. The first build downloads the SDK. LLD may warn about missing debug symbols in Microsoft's libraries. Look for `Finished` at the end. `windows.sh` runs the command from the opening.
+
+```bash
+bash windows.sh
+file out/win/probe.win32-x64-msvc.node
+```
+
+```text
+out/win/probe.win32-x64-msvc.node: PE32+ executable for MS Windows 6.00 (DLL), x86-64, 8 sections
+```
+
+My first build imported `VCRUNTIME140.dll`. I wanted to try this on a clean Windows desktop, so the example's `.cargo/config.toml` links the Microsoft runtime statically. That costs about 109 KiB. Now I have a DLL and exactly the wrong operating system to try it on.
+
+## 2. Put Windows in a browser tab
+
+[Dockur](https://github.com/dockur/windows) starts a QEMU virtual machine inside a container. KVM runs it on the Linux CPU. The fun part is that the entire Windows installation, including the reboots, happens in a browser tab. My editor stays open next to it.
+
+<DiagramDockur />
+
+First check the Linux host. Both devices should exist and your user needs read and write access. My development sandbox hid them, so I ran these in a regular Fedora terminal.
+
+```bash
+ls -l /dev/kvm /dev/net/tun
+docker compose version
+```
+
+I used rootless Podman 6.2.1 with Docker Compose 5.1.2. The supplied configuration gives Windows four virtual CPUs, 8 GB of memory and a 64 GB virtual disk. Leave room for the Windows download too.
+
+**Prepare the shared folder on Linux.**
+
+```bash
+python3 prepare.py
+```
+
+Here's the part of the Python script that decides what Windows gets.
+
+<Excerpt source="scripts/oxc-cross/prepare.py" region="share" lang="python" />
+
+`prepare_node()` downloads the matching Windows `node.exe` and checks its SHA-256. The other two files are the DLL we just built and a tiny Node program. The script also generates a password once in `.env`, outside the share. Keep that file for the lifetime of the VM.
+
+**Start Windows.** The next command downloads and installs Windows 11 on first use.
+
+```bash
+docker compose up -d
+```
+
+Open [localhost:8006](http://127.0.0.1:8006/). I could see the download percentage here while the container log still said “Downloading Windows 11”. When the log said “Windows started successfully”, I was looking at the installer. Let it reboot until you get a desktop. My first test ran about 14 minutes after I started the download.
+
+While it installs, here's the part of `compose.yaml` that connects the two machines.
+
+<Excerpt source="scripts/oxc-cross/compose.yaml" region="mounts" lang="yaml" />
+
+- `windows:/storage` keeps the virtual disk in a named volume. My dual-boot partition stays untouched.
+- `./stage:/shared:Z` makes the Linux folder visible as **Z:** in Windows. The final `:Z` is an SELinux option on Fedora. The matching letter is a coincidence.
+- `./oem` holds an optional first-install hook for the longer test suite. We'll run our first test by hand.
+
+## 3. Call the Rust function from Windows
+
+On the Windows desktop press **Win + R**, type `cmd` and press Enter. In that window, check the share.
+
+```bat
+dir Z:\
+```
+
+Look for `node.exe`, `hello.cjs` and `probe.win32-x64-msvc.node`. If Windows says it can't find the drive, this is the command that reconnected mine after a restart.
+
+```bat
+net use Z: \\host.lan\Data
+```
+
+Now run Node straight off the share. There's no npm install in Windows.
+
+```bat
+Z:\node.exe Z:\hello.cjs
+```
+
+```text
+win32 x64 v26.8.2
+[ 'hit', 42 ]
+```
+
+Where did `hit` come from? Here's the entire JavaScript program.
+
+<Excerpt source="scripts/oxc-cross/hello.cjs" lang="js" />
+
+The function in the string just returns `42`. The addon parses the module, finds the exported function and appends an assignment. The new function wraps the old one and returns a pair. ES module imports see the replacement because the export is a live binding.
+
+## 4. Make the edit from the video
+
+Back in your Linux editor, open `src/lib.rs`. Find `'hit'` in the string passed to `format!` and change it to `'Hello from Fedora'`. Save, then run these two commands in the Linux terminal.
+
+```bash
+bash windows.sh
+python3 prepare.py
+```
+
+In Windows, press the up arrow to recall `Z:\node.exe Z:\hello.cjs` and run it again.
+
+```text
+win32 x64 v26.8.2
+[ 'Hello from Fedora', 42 ]
+```
+
+That's the loop I wanted. I changed Rust on Fedora, left the JavaScript alone and watched the answer change in Windows. **Change the label back to `'hit'` before the next section.** The assertions check that exact string.
+
+If you're stopping here, `docker compose stop` releases the guest memory. Use `docker compose start` to pick up where you left off. I keep the volume around between sessions.
+
+## Could I ship one Wasm file instead?
+
+The first test loaded the DLL by filename. Most users of a napi-rs package will go through a generated `index.js` instead. That loader can fall back to WebAssembly. A broken native addon could pass a test that only checks the answer.
+
+<DiagramAddonPaths />
+
+I wanted to run both paths on both operating systems. On Linux, with the original Rust string restored, build the full example and run the host tests.
+
+```bash
 npm run build
 npm test
 ```
 
-The two extra rustup targets are in `rust-toolchain.toml`. Here are the actual build commands behind that npm script.
+This builds the Windows addon again, two Linux variants and a single `wasm32-wasip1-threads` module. Each build has its own output directory and Cargo cache. Sharing the cache made Cargo recompile dependencies when I switched toolchains.
 
-<Excerpt source="scripts/oxc-cross/build.sh" region="targets" lang="bash" />
+The build also puts `guest.cmd` and `demo.tar` in the share. In the **Windows** prompt run the suite.
 
-I needed two kinds of separation. Each invocation writes its own loader next to its binary. Each also gets its own Cargo target directory. When I shared that directory, switching toolchains made Cargo compile dependencies all over again. On a repeat run with separate caches only the example crate recompiled. The last build has exactly the same target triple and filename as the first one. I'll come back to why I kept both.
-
-For MSVC the CLI's experimental `--cross-compile` runs `cargo xwin build`. My first build imported `VCRUNTIME140.dll`. I linked the CRT statically so the first guest test could run before installing any developer tools. That took the DLL from 959,488 to 1,071,104 bytes. LLD warned about missing debug symbols in Microsoft's libraries. These are the checks I ran on the release artifact.
-
-```bash
-file out/win/*.node
-llvm-readobj --coff-imports out/win/*.node | grep 'Name:'
+```bat
+Z:\guest.cmd
 ```
 
-I got a PE32+ x86-64 DLL importing `kernel32.dll`, `api-ms-win-core-synch-l1-2-0.dll`, `ntdll.dll` and `bcryptprimitives.dll`. Only Windows Node gets to tell me if the addon actually works.
-
-## Get Windows into a browser tab
-
-First, run these checks on the host. My development sandbox hid both devices. Running the same command outside it saved me a trip to the BIOS.
+If newly added files don't show up, close anything using Z:, run `net use Z: /delete` and reconnect with the earlier `net use` command. The batch file copies the archive and Node to a fresh directory on C: before timing. Wait for `Benchmark complete`, then check the results back on **Linux**.
 
 ```bash
-ls -l /dev/kvm /dev/net/tun
-test -r /dev/kvm && test -w /dev/kvm && test -w /dev/net/tun
-free -h
-df -h .
-docker compose version
+node verify-guest.cjs
 ```
 
-On this machine `docker` is Podman 6.2.1 running rootless, with Docker Compose 5.1.2 as its provider. I gave the VM four virtual CPUs, 8 GB of RAM and its own 64 GB virtual disk. Leave space for the Windows ISO and the installer as well.
+The verifier matches the guest log and every timed sample against the files I just built. I once ran it after rebuilding but before rerunning Windows. It rejected the previous run's perfectly green log.
 
-<Excerpt source="scripts/oxc-cross/compose.yaml" lang="yaml" />
+## Prove which backend ran
 
-Three paths matter here.
-
-- **/storage** is a named volume. It holds the installed machine across container restarts. My dual-boot Windows partition is nowhere in the configuration.
-- **/shared** maps just the staging directory to **Z:** in Windows. The guest can write results back there. The final `:Z` in the Compose bind mount is an SELinux relabel on Fedora. Its resemblance to the Windows drive letter is a coincidence.
-- **/oem** supplies [Dockur's first-install hook](https://github.com/dockur/windows#how-do-i-run-a-script-after-installation). Windows gets a copy under `C:\OEM`. My batch file waits for the share and calls `Z:\guest.cmd`. Editing the OEM file after installation won't rerun setup.
-
-Review the unattended [Windows installation](https://github.com/dockur/windows) and license before starting. Generate a password once and keep the ignored file with this installation.
-
-```bash
-(umask 077; set -C; echo WINDOWS_PASSWORD=$(openssl rand -hex 12) >.env)
-docker compose up -d
-docker compose logs -f windows
-```
-
-Open [the local console](http://127.0.0.1:8006/). Only the console port is published, on loopback. There's no need for RDP. I saw the download percentage in the tab while the log still said “Downloading Windows 11”. Then came the Windows installer and a series of reboots. “Windows started successfully” in the log meant QEMU had booted the installer. It took about 14 minutes from the first Compose command to the first passing test here, including the download. The OEM hook finished before Windows even showed me the desktop. I waited until after setup to repeat the timings.
-
-On my next boot Windows remembered Z: but the command prompt couldn't find the drive. Running `net use Z: \\host.lan\Data` in that prompt reconnected it. Later I added a whole new directory on Fedora that didn't show up in `dir Z:\`. With nothing using the share I ran `net use Z: /delete` and mapped it again. The new files appeared.
-
-## Follow one build across the share
-
-The Linux script downloads the matching Windows `node.exe` and checks its SHA-256. It packs the loaders, test programs, fixture and a manifest of hashes into `demo.tar`. I want the share out of the timing loop. From a Windows command prompt I run `Z:\guest.cmd`, which copies the files into a fresh directory on C: and runs everything there.
-
-<Excerpt source="scripts/oxc-cross/guest.cmd" lang="bat" />
-
-Back on Linux, `node verify-guest.cjs` matches the guest log and every timed sample against the files I just built. A green log on a persistent share could be yesterday's green log. After a rebuild I tried the check before rerunning Windows. It failed on the old DLL hash, exactly what I wanted. The hash identifies the particular file I copied. I don't expect independent builds to produce identical bytes.
-
-For the next edit, run `npm run build -- guest` on Linux to refresh just Windows and Wasm, then run `Z:\guest.cmd` again in the Windows terminal. The VM keeps its disk and the source stays on Linux. To put the VM away, run `docker compose stop`. Bring it back with `docker compose start`.
-
-## Did Node quietly fall back to Wasm?
-
-A working transform could hide a completely broken Windows build. The generated loader tries a local native binary, can look for a platform package and can then fall back to WASI. For the native test I give it just the loader and the local addon. For the fallback test I omit the addon altogether. I clear the loader overrides and launch each test in a fresh Node process outside the checkout.
+I start a fresh Node process outside the checkout for each backend. One directory contains only the generated loader and the local addon. The other contains the loader, WASI wrapper, worker, release Wasm file and runtime dependencies.
 
 <Excerpt source="scripts/oxc-cross/sample.cjs" region="load" lang="js" />
 
-As a negative test I copied the Linux addon into the fallback directory. The transform still worked. The assertion failed with `Didn't load …/wasi/probe.wasi.cjs`.
+As a negative test I copied the Linux addon into the fallback directory. The transform still worked. The assertion failed with `Didn't load …/wasi/probe.wasi.cjs`. There's a second choice inside the wrapper. It prefers a `.debug.wasm` file if present, so I leave that file out when I pack the archive.
 
-The function has to come from the expected local module. For Wasm that's the CommonJS wrapper. There's another wrinkle inside that wrapper. The CLI emitted a `.debug.wasm` even for this release build, and the wrapper prefers it if present. I copy only the release file, so the bytes I hash are the bytes the wrapper opens.
+## What the timer measures
+
+The example comes from the same problem as [wrap-esm-lambda](https://github.com/filipkunc/wrap-esm-lambda/tree/a254a95/packages/engine-oxc). In [Patching ESM imports](/posts/patching-esm) I changed what a module imports. Here I want to change what an importer sees when it calls an export. The fixture has two convincing occurrences of `export function handler`.
+
+<Excerpt source="scripts/oxc-cross/fixture.mjs" lang="js" />
+
+Only one is a declaration. Oxc gives me the top-level statements. The `#[napi]` attribute exposes the Rust function to Node.
+
+<Excerpt source="scripts/oxc-cross/src/lib.rs" region="transform" lang="rust" />
+
+The outer arrow captures the old function before the assignment. Calling `handler` by name inside the wrapper would call the wrapper again. The newline gets out of the trailing comment. I reject parser diagnostics, missing exports and unsupported bindings such as `export const handler`, which would throw on reassignment.
+
+The tests import only the trusted fixture. The benchmark stops at the returned string.
+
+## What the portable build costs
+
+For the native versus Wasm comparison I'm using the original 2022 builds and Node 26.8.2 in both environments. The Windows guest checks the Linux-produced DLL against the manifest and the Wasm hash starts with `f055ddda895e` on both machines. The [raw samples, hashes and container digests](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross/results) go with this run.
+
+The Wasm file itself is just 756,056 bytes. The generated wrapper also needs a worker, the napi-rs runtime and its dependencies. I installed only production dependencies into an empty staging directory. The six packages are JavaScript and can travel with the module. The complete uncompressed directory, including package metadata, is **10,920,128 bytes**. The Linux native loader and addon are 1,162,166 bytes together. The Windows pair is 1,095,838 bytes. All three counts exclude Node and the test harness.
+
+On Linux I used `npm run --silent bench`. The Windows batch file runs the same harness. I measured twelve fresh processes per backend, alternating which ran first. Load is wall time in `require`, after hashing the artifact. It excludes process startup and isn't a cold disk read. First call is one transform. Then I discard 2,000 calls and time 50,000 more on the same 125-byte input. Each cell gives the median and the observed range.
+
+| Platform and backend | Load (ms) | First transform (ms) | Warm transforms/s |
+| --- | ---: | ---: | ---: |
+| Fedora native | 1.53 (1.40–1.90) | 0.050 (0.033–0.064) | 781k (661–820k) |
+| Fedora WASI | 32.28 (29.48–36.11) | 3.85 (3.66–5.21) | 232k (220–243k) |
+| Windows native | 2.00 (1.94–2.50) | 0.103 (0.090–0.147) | 707k (678–716k) |
+| Windows WASI | 34.62 (32.91–48.17) | 4.56 (4.51–4.71) | 225k (208–231k) |
+
+Compare the two Fedora rows with each other, then the two Windows rows. On each system I paid about 30 ms extra to load the portable version. For a command that transforms one file and exits, that's most of the cost right there. In a long-lived process the native path handled about 3.4 times as many calls per second on Fedora and 3.1 times as many in the guest. The fixture is tiny. Moving strings across the boundary is part of every call, so I wouldn't extrapolate those ratios to parsing a megabyte of JavaScript.
 
 ## Where to run the compiler
 
-At this point the guest only needs Node. To try the other development loop I also installed the tools to **build** the addon in the VM. This part is optional. If you're following along, read the [Build Tools license](https://visualstudio.microsoft.com/license-terms/) before adding the unattended install.
+Once Windows is sitting in a tab, why bother cross-compiling? I installed Visual Studio Build Tools and Rust in the guest to see how quickly I could make the same edit there.
 
-1. On Fedora run `bash prepare-tools.sh`. This puts the VS 2022 Build Tools bootstrapper, rustup, the Node zip with npm and a small source archive on the share.
-2. Run `Z:\build-here.cmd` in an administrator command prompt. The script installs MSVC and a Windows SDK, Rust 1.97.1 and the locked npm packages. Watch `stage/build.log` from Linux. The source and Cargo target directory live on the guest disk.
-3. On Fedora run `node compare.cjs` from the same example after the first cross-build has populated the SDK cache. Save `build-linux.json` before repeating with `CARGO_BUILD_JOBS=4 node compare.cjs`.
+You can skip these installs if you only want to test the Linux build. To reproduce the timing comparison, start with the full build above. On Fedora run `bash prepare-tools.sh`. In an administrator command prompt in Windows run `Z:\build-here.cmd`. Watch `stage/build.log` on Linux. When it finishes, run `node compare.cjs` on Fedora. The [example README](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#optional-windows-compiler-comparison) has the extra four-job run and both toolset configurations.
 
-For the unattended run I staged the tools before first boot. The guest script started the install only after the Linux-built addon passed. The VS bootstrapper took about three minutes here. The first attempt to start the clock then failed before Rust compiled a line. I'd used `cargo fetch --target x86_64-pc-windows-msvc` and the napi CLI's offline `cargo metadata` still wanted `serde_derive`. Fetching the entire lockfile with `cargo fetch --locked` fixed it.
-
-The same timing script makes three fresh copies of the crate per configuration. For each one it builds from an empty target directory, changes the string `'hit'` to `'edited'` in Rust, then builds again with the dependencies still compiled. Cargo runs offline. The clock includes starting the napi CLI, compiling, linking and generating the loader. It excludes provisioning, file transfer and testing. This is a release rebuild after an edit, with Cargo's default release settings.
+Both machines run the same script. It makes three fresh copies of the crate per configuration. For each one it builds from an empty target directory, changes the string `'hit'` to `'edited'` in Rust, then builds again with the dependencies still compiled. Cargo runs offline. The clock includes starting the napi CLI, compiling, linking and generating the loader. It excludes provisioning, file transfer and testing. This is a release rebuild after an edit, with the same Cargo release profile.
 
 <Excerpt source="scripts/oxc-cross/compare.cjs" region="clock" lang="js" />
 
@@ -154,11 +250,11 @@ Here's the part I care about while editing. All three rows use the VS 2022 runti
 | Fedora, four Cargo jobs | 19.75 (19.41–20.03) | 2.16 (2.13–2.18) |
 | Windows 11 in Dockur, four vCPUs | 41.75 (38.87–50.08) | 4.12 (4.00–4.25) |
 
-The host is a Ryzen 9 3900X with 24 logical CPUs. My first suspicion was that I'd simply given Windows too few cores. Limiting Cargo to four jobs on Fedora added about a second and a half to a clean build and barely moved the rebuild. That still leaves different filesystems, linkers, background work and a VM in the comparison. I wouldn't use these numbers to predict the result of booting Windows on the same hardware.
+The host is a Ryzen 9 3900X with 24 logical CPUs. Was I just starving the VM of CPU time? Limiting Cargo to four jobs on Fedora added about a second and a half to a clean build and barely moved the rebuild. That still leaves different filesystems, linkers, background work and a VM in the comparison. I wouldn't use these numbers to predict the result of booting Windows on the same hardware.
 
 In the guest I also loaded each edited DLL in a new Node process and checked for `['edited', 42]`. Closing that process lets Windows release the DLL. In the cross-build loop the Linux linker can write a new DLL even while Windows is using the previous copy.
 
-The difference after an edit is **about two seconds**. It's easy to spend more than that copying Node and unpacking dependencies over the share. The test script deliberately pays that cost for isolation. For a tight loop I'd keep the runtime installed on C: and copy only the changed addon into a fresh directory with its loader. The benchmark below answers a different question about what happens once the files are already there.
+The difference after an edit is **about two seconds**. It's easy to spend more than that copying Node and unpacking dependencies over the share. The test script deliberately pays that cost for isolation. For a tight loop I'd keep the runtime installed on C: and copy only the changed addon into a fresh directory with its loader. That also explains why I copied the files to C: before measuring the cost of loading them.
 
 ## What changes with Visual Studio 2026?
 
@@ -180,37 +276,20 @@ I repeated the same three clean builds and edits. The [reproduction steps](https
 
 I switched the VM back to the 2022 linker and repeated the three pairs with both toolsets installed. The clean median was **40.03 s** (39.99–42.51) and the edit took **4.78 s** (4.76–4.99). That same 2022 rebuild had taken 4.12 s in my original run. The variation between runs with one toolset was bigger than the 0.13 s gap between toolsets. I wouldn't pick a compiler based on that gap.
 
-I also ran both Linux-built DLLs in the same guest. Both passed. The new one grew by exactly 7 KiB, from 1,071,104 to 1,078,272 bytes, and [the four imported DLLs stayed the same](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/results/cross-toolsets.txt). Across twelve processes per build the median load moved from 2.02 to 2.03 ms. Warm throughput went from 703k calls/s (602–741k) to 723k (612–768k). Those ranges overlap too. For this Rust addon the decision to build on Fedora or inside the VM mattered much more to my edit loop than the toolset year.
-
-## What the portable build costs
-
-For the native versus Wasm comparison I'm using the original 2022 builds and Node 26.8.2 in both environments. The Windows guest checks the Linux-produced DLL against the manifest and the Wasm hash starts with `f055ddda895e` on both machines. The [raw samples, hashes and container digests](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross/results) go with this run.
-
-The Wasm file itself is just 756,056 bytes. The generated wrapper also needs a worker, the napi-rs runtime and its dependencies. I installed only production dependencies into an empty staging directory. The six packages are JavaScript and can travel with the module. The complete uncompressed directory, including package metadata, is **10,920,128 bytes**. The Linux native loader and addon are 1,162,166 bytes together. The Windows pair is 1,095,838 bytes. All three counts exclude Node and the test harness.
-
-On Linux I used `npm run --silent bench`. The Windows batch file runs the same harness. I measured twelve fresh processes per backend, alternating which ran first. Load is wall time in `require`, after hashing the artifact. It excludes process startup and isn't a cold disk read. First call is one transform. Then I discard 2,000 calls and time 50,000 more on the same 125-byte input. Each cell gives the median and the observed range.
-
-| Platform and backend | Load (ms) | First transform (ms) | Warm transforms/s |
-| --- | ---: | ---: | ---: |
-| Fedora native | 1.53 (1.40–1.90) | 0.050 (0.033–0.064) | 781k (661–820k) |
-| Fedora WASI | 32.28 (29.48–36.11) | 3.85 (3.66–5.21) | 232k (220–243k) |
-| Windows native | 2.00 (1.94–2.50) | 0.103 (0.090–0.147) | 707k (678–716k) |
-| Windows WASI | 34.62 (32.91–48.17) | 4.56 (4.51–4.71) | 225k (208–231k) |
-
-Compare the two Fedora rows with each other, then the two Windows rows. On each system I paid about 30 ms extra to load the portable version. For a command that transforms one file and exits, that's most of the cost right there. In a long-lived process the native path handled about 3.4 times as many calls per second on Fedora and 3.1 times as many in the guest. The fixture is tiny. Moving strings across the boundary is part of every call, so I wouldn't extrapolate those ratios to parsing a megabyte of JavaScript.
+I also ran both Linux-built DLLs in the same guest. Both passed. The new one grew by exactly 7 KiB, from 1,071,104 to 1,078,272 bytes, and [the four imported DLLs stayed the same](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/results/cross-toolsets.txt). Across twelve processes per build the median load moved from 2.02 to 2.03 ms. Warm throughput went from 703k calls/s (602–741k) to 723k (612–768k). Those ranges overlap too.
 
 ## One more target hiding in the Linux build
 
 Back on Fedora the host has glibc 2.44. The [Lambda Node 22 and 24 images](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-image.html) both use Amazon Linux 2023 with glibc 2.34. Node-API compatibility tells me nothing about which versioned libc symbols the linker picked up.
 
+The full build produces two files called `probe.linux-x64-gnu.node`. One uses the host linker. For the other I added `--use-napi-cross` to the same napi-rs command. I kept both so I could check the symbols they actually need.
+
 ```bash
-for addon in out/{linux,gnu}/*.node; do
-  readelf -V "$addon" | grep -oE 'GLIBC_[.0-9]+' | sort -Vu
-  readelf -d "$addon" | grep NEEDED
-done
-# With the two Lambda images cached locally
-bash lambda.sh
+readelf --version-info out/linux/probe.linux-x64-gnu.node
+readelf --version-info out/gnu/probe.linux-x64-gnu.node
 ```
+
+With the two Lambda images cached locally, `bash lambda.sh` checks the dependencies and runs the same test in each image.
 
 | Linker for x86_64-unknown-linux-gnu | Highest GLIBC reference | Node 22.23.2 | Node 24.20.0 |
 | --- | --- | --- | --- |
