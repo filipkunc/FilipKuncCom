@@ -53,7 +53,7 @@ There are two unrelated Zs here. The `:Z` in the Compose file tells the containe
 
 ## Boot it on Linux
 
-You'll need an x86-64 Linux machine with access to `/dev/kvm` and `/dev/net/tun`, Docker Compose, Git and Python 3.11 or newer. I used Fedora with rootless Podman behind the Docker CLI. Allow 8 GB of RAM for the guest, space for a 64 GB virtual disk and several gigabytes of downloads.
+You'll need an x86-64 Linux machine with access to `/dev/kvm` and `/dev/net/tun`, Docker Compose, Git and Python 3.11 or newer. I used Fedora with rootless Podman behind the Docker CLI. Allow 8&nbsp;GB of RAM for the guest, space for a 64&nbsp;GB virtual disk and several gigabytes of downloads.
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/filipkunc/FilipKuncCom.git
@@ -144,13 +144,13 @@ Now that I had both options I timed the same release build, changed one Rust str
 
 | Building the Windows addon | Clean | After an edit |
 | --- | ---: | ---: |
-| Fedora | 18.16 s | 2.16 s |
-| Fedora, four Cargo jobs | 19.75 s | 2.16 s |
-| Windows 11 VM, four vCPUs | 41.75 s | 4.12 s |
+| Fedora | 18.16&nbsp;s | 2.16&nbsp;s |
+| Fedora, four Cargo jobs | 19.75&nbsp;s | 2.16&nbsp;s |
+| Windows 11 VM, four vCPUs | 41.75&nbsp;s | 4.12&nbsp;s |
 
 Those are medians of three builds with dependencies already downloaded. My Ryzen 9 3900X has 24 logical CPUs. Limiting Cargo to four jobs barely changed the rebuild. The VM, filesystem and linker still differ, so this doesn't tell me how fast Windows would be in dual boot.
 
-I also [tried Visual Studio 2026 alongside 2022](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#add-visual-studio-2026-alongside-2022). With both installed, the guest rebuild took 4.78 s with 2022 and 4.91 s with 2026. Repeating the 2022 run alone moved the result more than changing toolsets did.
+I also [tried Visual Studio 2026 alongside 2022](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#add-visual-studio-2026-alongside-2022). With both installed, the guest rebuild took 4.78&nbsp;s with 2022 and 4.91&nbsp;s with 2026. Repeating the 2022 run alone moved the result more than changing toolsets did.
 
 ## Why bother if I can ship WebAssembly?
 
@@ -165,9 +165,9 @@ I ran the same Rust transform in Node 26.8.2, alternating between a native addon
 | Fedora | 781,000 | 232,000 | **3.4×** |
 | Windows 11 VM | 707,000 | 225,000 | **3.1×** |
 
-For a command that processes one file and exits, I'd look at startup first. In Windows, loading the addon took **2 ms**. Loading the Wasm version took **35 ms**, before either had parsed a line of JavaScript.
+For a command that processes one file and exits, I'd look at startup first. In Windows, loading the addon took **2&nbsp;ms**. Loading the Wasm version took **35&nbsp;ms**, before either had parsed a line of JavaScript.
 
-I used twelve fresh processes per backend, discarded 2,000 warm-up calls and timed 50,000 more in each. The input was just 125 bytes. Passing strings between JavaScript and Rust is part of that measurement. I'd run it again with real project files before assuming a threefold gain on a large module.
+I used twelve fresh processes per backend, discarded 2,000 warm-up calls and timed 50,000 more in each. The input was just 125&nbsp;bytes. Passing strings between JavaScript and Rust is part of that measurement. I'd run it again with real project files before assuming a threefold gain on a large module.
 
 The [example README](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross#optional-rust-addon) has the build and benchmark commands, along with the [raw measurements](https://github.com/filipkunc/FilipKuncCom/tree/main/scripts/oxc-cross/results).
 
