@@ -37,6 +37,7 @@ const ogImage = fs.existsSync(ogPath)
 <Layout
   title={post.data.title}
   description={post.data.description}
+  social={post.data.og}
   type="article"
   publishedDate={post.data.pubDate}
   image={ogImage}

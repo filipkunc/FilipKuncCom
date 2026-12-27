@@ -9,6 +9,8 @@
 //                 og: { kind: snippet, lang: ts, code: "..." }
 //   screenshot  a post asset composited onto the branded frame
 //                 og: { kind: screenshot, src: shot.png }  (relative to the post)
+//   cover       a centered icon (from public/) and name above a large screenshot
+//                 og: { kind: cover, label: Dockur, icon: /img/dockur/dockur.svg, src: boot.jpg }
 //   title       a plain title card; also the default when `og` is omitted
 //                 og: { kind: title }   (or no `og` at all)
 //
@@ -223,6 +225,50 @@ async function screenshotComposite(srcAbs) {
   return { panel, composite: { input: shot, left, top } };
 }
 
+// Keep the full label visible in square thumbnails and the browser chrome at
+// the top of the screenshot. Measure the rendered text so fallback fonts work.
+async function renderCover(slug, { label, icon, src }, out) {
+  if (!label || !icon || !src) throw new Error(`${slug}: og cover needs label, icon and src`);
+  const headerH = 180;
+  const size = 110;
+  const gap = 22;
+  const name = await sharp({
+    text: {
+      text: `<span foreground="${FG}">${escapeXml(label)}</span>`,
+      font: 'DejaVu Sans Bold 94',
+      rgba: true,
+    },
+  })
+    .resize(H - size - gap - 64, size, { fit: 'inside', withoutEnlargement: true })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  const left = Math.round((W - size - gap - name.info.width) / 2);
+  const mark = await sharp(path.join(ROOT, 'public', icon))
+    .resize(size, size, { fit: 'contain', background: 'transparent' })
+    .png()
+    .toBuffer();
+
+  const width = W - 2 * M;
+  const height = H - headerH;
+  // Extend the window past the bottom edge so only the top corners are rounded.
+  const window = `width="${width}" height="${height + 16}" rx="16"`;
+  const mask = `<svg width="${width}" height="${height}"><rect ${window}/></svg>`;
+  const shot = await sharp(path.join(POSTS, slug, src))
+    .resize(width, height, { position: 'north' })
+    .composite([{ input: Buffer.from(mask), blend: 'dest-in' }])
+    .png()
+    .toBuffer();
+  const base = `<svg width="${W}" height="${H}">
+    <rect width="${W}" height="${H}" fill="${BG}"/>
+    <rect x="${M}" y="${headerH}" ${window} stroke="#52565c" stroke-width="3"/>
+  </svg>`;
+  await render(base, out, [
+    { input: mark, left, top: (headerH - size) / 2 },
+    { input: name.data, left: left + size + gap, top: Math.round((headerH - name.info.height) / 2) },
+    { input: shot, left: M, top: headerH },
+  ]);
+}
+
 // --- main -------------------------------------------------------------------
 await fsp.mkdir(OUT_DIR, { recursive: true });
 
@@ -251,6 +297,8 @@ for (const slug of slugs) {
     if (!recipe.src) throw new Error(`${slug}: og screenshot needs src`);
     const { panel, composite } = await screenshotComposite(path.join(POSTS, slug, recipe.src));
     await render(frame(`${eyebrow(title)}\n  ${panel}`), out, [composite]);
+  } else if (recipe.kind === 'cover') {
+    await renderCover(slug, recipe, out);
   } else {
     await render(titleCard(title), out);
   }

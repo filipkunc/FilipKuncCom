@@ -2,6 +2,14 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
+// Optional text overrides for social previews. The page and RSS use the post's
+// own title and description.
+const preview = z.object({
+  title: z.string().min(1).optional(),
+  description: z.string().min(1).optional(),
+  alt: z.string().min(1).optional(),
+});
+
 const posts = defineCollection({
   loader: glob({
     pattern: '**/index.{md,mdx}',
@@ -21,16 +29,19 @@ const posts = defineCollection({
     updatedDate: z.coerce.date().optional(),
     draft: z.boolean().default(false),
     tags: z.array(z.string()).default([]),
-    // Recipe for the social preview card (scripts/gen-og.mjs). Omit for a plain
-    // title card. `snippet` needs lang + code; `screenshot` needs src (a path
-    // relative to the post folder). See gen-og.mjs for how each is rendered.
+    // scripts/gen-og.mjs reads src relative to the post and icon from public/.
     og: z
-      .object({
-        kind: z.enum(['snippet', 'screenshot', 'title']),
-        lang: z.string().optional(),
-        code: z.string().optional(),
-        src: z.string().optional(),
-      })
+      .discriminatedUnion('kind', [
+        preview.extend({ kind: z.literal('title') }),
+        preview.extend({ kind: z.literal('snippet'), lang: z.string().min(1), code: z.string().min(1) }),
+        preview.extend({ kind: z.literal('screenshot'), src: z.string().min(1) }),
+        preview.extend({
+          kind: z.literal('cover'),
+          label: z.string().min(1),
+          icon: z.string().min(1),
+          src: z.string().min(1),
+        }),
+      ])
       .optional(),
   }),
 });
