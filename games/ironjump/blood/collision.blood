@@ -1,0 +1,102 @@
+namespace ironjump
+
+// IronJump uses screen coordinates, but vertical speed is positive on the way up.
+@derive(Copy)
+priv struct Rect {
+    x: f32
+    y: f32
+    w: f32 = 32.0
+    h: f32 = 32.0
+}
+
+priv const GRAVITY: f32 = 1.1 * 0.2
+priv const TOLERANCE: f32 = 3.0
+
+priv fn right(r: Rect) -> f32 { r.x + r.w }
+priv fn bottom(r: Rect) -> f32 { r.y + r.h }
+priv fn feet(r: Rect) -> Rect { Rect { h: r.h + TOLERANCE, ..r } }
+
+priv fn sweep(r: Rect, dx: f32, dy: f32) -> Rect {
+    let x = r.x.min(r.x + dx)
+    let y = r.y.min(r.y + dy)
+    Rect {
+        x, y,
+        w: right(r).max(r.x + dx + r.w) - x,
+        h: bottom(r).max(r.y + dy + r.h) - y,
+    }
+}
+
+priv fn overlap_x(a: Rect, b: Rect) -> f32 {
+    right(a).min(right(b)) - a.x.max(b.x)
+}
+
+priv fn overlap_y(a: Rect, b: Rect) -> f32 {
+    bottom(a).min(bottom(b)) - a.y.max(b.y)
+}
+
+// Pickups trigger on any positive overlap. Solid collisions need 0.1 px.
+priv fn touches(a: Rect, b: Rect) -> bool {
+    overlap_x(a, b) > 0.0 && overlap_y(a, b) > 0.0
+}
+
+priv fn collides(a: Rect, b: Rect) -> bool {
+    overlap_x(a, b) >= 0.1 && overlap_y(a, b) >= 0.1
+}
+
+@derive(Copy, Eq)
+priv enum Kind { Platform, Crate, Elevator, Diamond, Exit, Trampoline, Magnet, Boost }
+
+@derive(Copy)
+priv struct Body {
+    kind: Kind
+    rect: Rect
+    vy: f32 = 0.0
+    visible: bool = true
+    cooldown: u32 = 0
+    frame: i32 = 0
+    route: u64 = 0
+}
+
+priv fn solid(b: Body) -> bool {
+    b.kind is .Platform | .Crate | .Elevator | .Trampoline | .Magnet
+}
+
+// #region fall
+priv fn fall(bodies: [Body], i: u64, ball: Rect) -> Body {
+    let next = bodies[i]
+    next.vy = (next.vy - GRAVITY).max(-15.0)
+    if collides(ball, sweep(next.rect, 0.0, -next.vy)) {
+        next.vy = 0.0
+    }
+    next.rect.y -= next.vy
+    for j in 0..bodies.len() {
+        if j == i || !solid(bodies[j]) { continue }
+        resolve(mut next, bodies[j].rect)
+    }
+    next
+}
+// #endregion
+
+priv fn resolve(mut body: Body, platform: Rect) {
+    let r = body.rect
+    if !collides(r, platform) { return }
+    if bottom(platform) < bottom(r) {
+        body.vy = body.vy.min(0.0)
+        body.rect.y += overlap_y(r, platform)
+    } else if platform.y > bottom(r) - TOLERANCE + body.vy {
+        body.vy = body.vy.max(0.0)
+        body.rect.y -= overlap_y(r, platform)
+    }
+}
+
+// #region crates
+@budget(max_heap_allocs: 0)
+priv fn update_crates(mut bodies: Vec<Body>, ball: Rect) {
+    for i in 0..bodies.len() {
+        if bodies[i].kind == .Crate {
+            let next = fall(bodies, i, ball)
+            bodies[i] = next
+        }
+    }
+}
+// #endregion

@@ -1,0 +1,91 @@
+namespace ironjump
+
+// Same fixture as later_movable_observes_earlier_movable_after_its_update in
+// Rust/src/game/world.rs. The ball is far away, so only the two crates matter.
+priv fn stack(speed: f32) -> Vec<Body> {
+    [
+        Body { kind: .Crate, rect: Rect { x: 0.0, y: 64.0 }, vy: -speed },
+        Body { kind: .Crate, rect: Rect { x: 0.0, y: 32.0 }, vy: -speed },
+    ]
+}
+
+// #region snapshot
+priv fn snapshot_step(mut bodies: Vec<Body>, ball: Rect) {
+    let before = bodies.clone()
+    for i in 0..bodies.len() {
+        if bodies[i].kind == .Crate {
+            bodies[i] = fall(before, i, ball)
+        }
+    }
+}
+// #endregion
+
+// Four y positions per tick, including the initial pose. This experiment runs
+// independently of the level, using the very same fall() as the game.
+@export("ij_compare")
+pub fn compare(upper_first: bool, speed: f32, mut out: [f32]) {
+    let ball = Rect { x: 224.0, y: 144.0 }
+    let live = stack(speed)
+    if upper_first { std.slice.swap(mut live, 0, 1) }
+    let upper: u64 = if upper_first { 0 } else { 1 }
+    let lower: u64 = 1 - upper
+    let frozen = live.clone()
+    for tick in 0..(out.len() / 4) {
+        if tick > 0 {
+            update_crates(mut live, ball)
+            snapshot_step(mut frozen, ball)
+        }
+        let k = tick * 4
+        out[k] = live[upper].rect.y
+        out[k + 1] = live[lower].rect.y
+        out[k + 2] = frozen[upper].rect.y
+        out[k + 3] = frozen[lower].rect.y
+    }
+}
+
+// #region regression
+test "the top crate follows the bottom one on the same tick" {
+    let bodies = stack(1.0)
+    update_crates(mut bodies, Rect { x: 224.0, y: 144.0 })
+    assert bodies[0].rect.y == 65.22
+    assert bodies[1].rect.y == 33.22
+}
+// #endregion
+
+test "reading the previous tick leaves a gap" {
+    let bodies = stack(1.0)
+    snapshot_step(mut bodies, Rect { x: 224.0, y: 144.0 })
+    assert bodies[0].rect.y == 65.22
+    assert bodies[1].rect.y == 32.0
+}
+
+test "updating the upper crate first makes both versions agree" {
+    let out = Vec.filled<f32>(8, 0.0)
+    compare(true, 1.0, mut out)
+    assert out[4] == 32.0 && out[5] == 65.22
+    assert out[4] == out[6] && out[5] == out[7]
+}
+
+test "gravity alone separates the crates in a snapshot" {
+    let out = Vec.filled<f32>(8, 0.0)
+    compare(false, 0.0, mut out)
+    assert out[4] == 32.22 && out[5] == 64.22
+    assert out[6] == 32.0 && out[7] == 64.22
+}
+
+// #region property
+test "a falling stack stays together" (seed: u64, mut t: std.Tape) {
+    let count = 2 + t.pick(7)
+    let speed = -t.pick(16).to_f32()
+    let bodies: Vec<Body> = []
+    for i in 0..count {
+        let rect = Rect { x: 0.0, y: 256.0 - i.to_f32() * 32.0 }
+        bodies.push(Body { kind: .Crate, rect, vy: speed })
+    }
+    update_crates(mut bodies, Rect { x: 224.0, y: 144.0 })
+    for i in 1..count {
+        let gap = bodies[i - 1].rect.y - bottom(bodies[i].rect)
+        assert gap.abs() < 0.0001
+    }
+}
+// #endregion

@@ -1,0 +1,62 @@
+---
+import atlas from '../../../../games/ironjump/assets/levelatlas.png?url';
+
+// Replay seed 0 with snapshot_step in the property. These are the distinct
+// failing inputs with --shrink-probes 0, 4 and the default budget in 0.0.28.
+const cases = [
+  { picks: [2, 4], gap: 4.220001 },
+  { picks: [0, 4], gap: 4.220001 },
+  { picks: [0, 0], gap: 0.22000122 },
+];
+---
+
+<figure id="shrinking" aria-label="Shrinking the failing property test">
+  <ol>
+    {cases.map(({ picks: [height, speed], gap }, i) => (
+      <li>
+        <code>[<span class:list={{ changed: i === 1 }}>{height}</span>, <span class:list={{ changed: i === 2 }}>{speed}</span>]</code>
+        <svg viewBox="0 0 64 136" aria-hidden="true">
+          <rect x="16" y="98" width="32" height={gap} />
+          {Array.from({ length: 2 + height }, (_, j) => (
+            <svg x="16" y={98 - j * 32 + (j === 0 ? gap : 0)} width="32" height="32" viewBox="100 1 32 32">
+              <image href={atlas} width="512" height="128" />
+            </svg>
+          ))}
+        </svg>
+        <span>{2 + height} crates</span>
+        <span>{speed} px/tick</span>
+        <strong>{gap.toFixed(2)} px gap</strong>
+      </li>
+    ))}
+  </ol>
+  <figcaption>Each stack starts at the speed shown. The gap is between the bottom two crates after one tick.</figcaption>
+</figure>
+
+<style>
+  figure { margin: 1.25rem 0; container-type: inline-size; }
+  ol {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    list-style: none; padding: 1rem 0; margin: 0;
+    border: 1px solid var(--rule); border-radius: 6px;
+    background: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  }
+  li {
+    position: relative; display: grid; justify-items: center; padding: 0; margin: 0;
+    font-variant-numeric: tabular-nums; font-size: 0.9rem; line-height: 1.5;
+  }
+  li + li::before {
+    content: '→'; position: absolute; transform: translateX(-50%); top: 0; left: 0;
+    font: 1.15rem/1.35 ui-sans-serif, system-ui, sans-serif; color: var(--muted);
+  }
+  li code { background: none; padding: 0; font-size: 1rem; }
+  .changed { color: var(--link); font-weight: 700; }
+  li > svg { display: block; width: 4rem; margin: 0.5rem 0; }
+  rect { fill: var(--accent); }
+  strong { color: var(--accent); margin-top: 0.2rem; }
+  figcaption { color: var(--muted); font-size: 0.875rem; margin-top: 0.5rem; }
+  @container (max-width: 22rem) {
+    li { font-size: 0.77rem; }
+    li code { font-size: 0.88rem; }
+    li + li::before { font-size: 0.95rem; }
+  }
+</style>

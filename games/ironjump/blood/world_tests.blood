@@ -1,0 +1,85 @@
+namespace ironjump
+
+priv fn body(kind: Kind, x: f32, y: f32) -> Body {
+    Body { kind, rect: Rect { x, y } }
+}
+
+test "a trampoline fires before a crate listed earlier in the level" {
+    let world = World { bodies: [
+        body(.Crate, 96.0, 0.0),
+        body(.Trampoline, 96.0, 32.0),
+    ] }
+    update(mut world, 0.0, false)
+    // Both crates and platforms scroll with the player. Compare relative y.
+    let gap = world.bodies[1].rect.y - bottom(world.bodies[0].rect)
+    assert (gap - 7.78).abs() < 0.0001
+}
+
+test "exactly 30 pixels of contact is not enough for a bounce" {
+    let bodies: Vec<Body> = [body(.Crate, 2.0, 0.0), body(.Crate, 1.0, 0.0)]
+    bounce(mut bodies, Rect { x: 0.0, y: 32.0 })
+    assert bodies[0].vy == 0.0
+    assert bodies[1].vy == 8.0
+}
+
+test "a blocked push is undone before the camera moves" {
+    let world = World { bodies: [
+        body(.Crate, 254.0, 144.0),
+        body(.Platform, 286.0, 144.0),
+    ] }
+    assert horizontal(mut world)
+    assert world.bodies[0].rect.x == 256.0
+    assert world.bodies[1].rect.x == 288.0
+    assert world.bg_x == 0.5
+}
+
+test "a loose crate moves without scrolling the world" {
+    let world = World { bodies: [body(.Crate, 254.0, 144.0)] }
+    assert !horizontal(mut world)
+    assert world.bodies[0].rect.x == 256.0
+    assert world.bg_x == 0.0
+}
+
+test "a crate on an elevator is carried only once" {
+    let world = World {
+        bodies: [body(.Elevator, 0.0, 64.0), body(.Crate, 0.0, 32.0)],
+        routes: [Route { x: 0.0, y: 64.0, end_x: 100.0, end_y: 64.0 }],
+    }
+    for _ in 0..3 {
+        update(mut world, 0.0, false)
+    }
+    assert world.bodies[0].rect.x == 6.0
+    assert world.bodies[1].rect.x == 6.0
+}
+
+test "a magnet pulls the ball up from below" {
+    let world = World { bodies: [
+        Body { kind: .Magnet, rect: Rect { x: 192.0, y: 32.0, w: 96.0 } },
+    ] }
+    update(mut world, 0.0, false)
+    assert world.player.vy == 1.5 - GRAVITY
+}
+
+test "an exit works even with an uncollected diamond" {
+    let world = World { bodies: [
+        body(.Diamond, 224.0, 144.0),
+        body(.Diamond, 400.0, 144.0),
+        body(.Exit, 224.0, 144.0),
+    ] }
+    update(mut world, 0.0, false)
+    assert world.complete && world.picked == 1
+    assert world.bodies.len() == 3 && !world.bodies[0].visible
+    assert world.bodies[1].visible && !world.bodies[2].visible
+}
+
+test "a boost wears off and the pickup respawns" {
+    let world = World { bodies: [body(.Boost, 224.0, 144.0)] }
+    update(mut world, 1.0, false)
+    assert !world.bodies[0].visible && world.player.boost == 359
+    for _ in 0..359 {
+        update(mut world, 1.0, false)
+    }
+    assert world.player.boost == 0 && !world.bodies[0].visible
+    update(mut world, 0.0, false)
+    assert world.bodies[0].visible
+}

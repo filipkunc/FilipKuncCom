@@ -1,0 +1,192 @@
+---
+import levels from '../../../../games/ironjump/assets/levels.json';
+import atlas from '../../../../games/ironjump/assets/levelatlas.png?url';
+import puzzle from './puzzle.png?url';
+
+const names = [
+  'Tutorial', 'Easy trampoline', 'Trampoline', 'Exit', 'Learning platforms',
+  'Jump', 'Fun', 'Easy platforms', 'Fall', 'Platforms', 'Closed', 'Trampoline 2',
+  'Easy elevators', 'Elevators', 'Hard platforms', 'Learning to push', 'Movable',
+  'Puzzle', 'Elevator madness', 'Magnets', 'Hard magnets', 'Moving magnets',
+  'Speed', 'Moving 1', 'Moving 2', 'Speed 2', 'Collisions', 'Speed 3', 'Speed 4', 'Labyrinth',
+];
+---
+
+<figure id="ironjump" aria-label="Play IronJump">
+  <noscript>
+    <img src={puzzle} width="972" height="320" alt="The ball pushes the lower crate to the wall. The upper crate drops behind it." />
+    Enable JavaScript to play IronJump.
+  </noscript>
+  <div class="game" role="group" aria-label="IronJump game">
+    <div class="screen">
+      <canvas tabindex="0" width="960" height="640" aria-label="IronJump. Roll the ball to the large blue diamond." aria-describedby="ironjump-controls"></canvas>
+      <span class="score" hidden>
+        <span class="diamond" style={{ backgroundImage: `url(${atlas})` }} aria-hidden="true"></span>
+        <span class="count"></span>
+      </span>
+      <span class="message" role="status">Loading IronJump…</span>
+    </div>
+    <fieldset disabled aria-label="Game controls">
+      <select aria-label="Level">
+        {levels.map(({ name }, i) => <option value={name} selected={name === 'puzzle'}>{i + 1} · {names[i]}</option>)}
+      </select>
+      <button type="button" class="play">Play</button>
+      <button type="button" class="restart" title="Restart level (R)" aria-label="Restart level">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6" /></svg>
+      </button>
+      <button type="button" class="expand" title="Enter fullscreen" aria-label="Enter fullscreen" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
+      </button>
+      <div class="pad">
+        <button type="button" data-action="left" aria-label="Roll left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+        </button>
+        <button type="button" data-action="right" aria-label="Roll right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+        </button>
+        <button type="button" data-action="jump">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+          Jump
+        </button>
+      </div>
+      <div class="inspect">
+        <label><input type="checkbox" class="boxes" /> Collision boxes</label>
+        <label><input type="checkbox" class="slow" /> ¼ speed</label>
+        <span>Tick <output aria-live="off">0</output></span>
+      </div>
+    </fieldset>
+  </div>
+  <figcaption id="ironjump-controls">
+    Press Play to use <kbd>←</kbd> <kbd>→</kbd> and <kbd>Space</kbd>, or hold the buttons.
+    Reach the large blue diamond to finish. The small diamonds are optional.
+  </figcaption>
+</figure>
+
+<script>
+  import { mount } from '../../../../games/ironjump/game';
+  import levels from '../../../../games/ironjump/assets/levels.json';
+  import wasm from '../../../../games/ironjump/ironjump.wasm?url';
+  import atlas from '../../../../games/ironjump/assets/levelatlas.png?url';
+  import ball from '../../../../games/ironjump/assets/ball.png?url';
+  const root = document.querySelector<HTMLElement>('#ironjump .game')!;
+  mount(root, { levels, wasm, atlas, ball }).catch((error) => {
+    root.querySelector('.message')!.textContent = 'Couldn’t load the game. Try reloading in a browser with WebAssembly.';
+    console.error(error);
+  });
+</script>
+
+<style>
+  figure { margin: 1.5rem 0; }
+  figure img { display: block; width: 100%; height: auto; margin-bottom: 0.6rem; }
+  figure:has(noscript img) :is(.game, figcaption) { display: none; }
+  figcaption { margin-top: 0.65rem; font-size: 0.875rem; color: var(--muted); }
+  .game {
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  }
+  .screen { position: relative; background: #182332; }
+  canvas { display: block; width: 100%; aspect-ratio: 3 / 2; cursor: pointer; touch-action: manipulation; }
+  canvas:focus-visible { outline: 2px solid #93d8ff; outline-offset: -2px; }
+  .score, .message {
+    position: absolute;
+    color: #fff;
+    background: #090f19e6;
+    font-weight: 600;
+    border-radius: 5px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .score {
+    top: 0.55rem;
+    left: 0.55rem;
+    font-size: 0.85rem;
+    padding: 0.16rem 0.55rem 0.16rem 0.3rem;
+  }
+  .score:not([hidden]) { display: flex; align-items: center; gap: 0.36rem; }
+  .diamond { width: 22px; height: 22px; background-size: 352px 88px; background-position: -23.375px -0.6875px; }
+  .message {
+    left: 50%;
+    bottom: 12%;
+    transform: translateX(-50%);
+    padding: 0.35rem 0.85rem;
+    text-align: center;
+    font-size: 0.9rem;
+    width: max-content;
+    max-width: 90%;
+  }
+  fieldset, .pad { display: flex; gap: 0.4rem; }
+  fieldset { margin: 0; padding: 0.55rem; min-width: 0; border: 0; flex-wrap: wrap; }
+  .pad { margin-left: auto; }
+  .inspect {
+    display: flex;
+    align-items: center;
+    flex-basis: 100%;
+    gap: 0.85rem;
+    padding: 0.12rem 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    flex-wrap: wrap;
+  }
+  .inspect label { display: flex; gap: 0.35rem; align-items: center; cursor: pointer; min-height: 1.65rem; }
+  .inspect label:has(:checked) { color: var(--fg); }
+  .inspect input { margin: 0; width: 1rem; height: 1rem; accent-color: var(--link); }
+  .inspect span { margin-left: auto; }
+  button, select {
+    appearance: auto;
+    border: 1px solid color-mix(in srgb, var(--fg) 20%, var(--bg));
+    background: var(--bg);
+    color: var(--fg);
+    border-radius: 5px;
+    font: inherit;
+    font-size: 0.875rem;
+    min-width: 2.6rem;
+    min-height: 2.65rem;
+    padding: 0.4rem;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+  button:enabled:hover, select:enabled:hover { border-color: var(--link); }
+  select { min-width: 0; flex: 1 1 6rem; max-width: 13.5rem; text-overflow: ellipsis; }
+  button.play { min-width: 4.5rem; font-weight: 600; }
+  .play, .pad button[data-action="jump"] { color: var(--link); }
+  .pad button {
+    min-width: 3.25rem;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pad button:last-child { padding-inline: 0.85rem; }
+  button:active, .pad button.held {
+    background: color-mix(in srgb, var(--link) 20%, var(--bg));
+    border-color: var(--link);
+  }
+  svg { width: 1.2rem; height: 1.2rem; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .game:fullscreen {
+    border: 0; border-radius: 0;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    background: var(--bg);
+  }
+  .game:fullscreen .screen { width: min(100%, calc((100dvh - 6.5rem) * 1.5)); }
+  .game:fullscreen fieldset { width: min(100%, 54rem); }
+  @media (max-width: 39rem) {
+    fieldset { padding: 0.45rem; }
+    select { max-width: none; }
+    .pad { width: 100%; }
+    .pad button { flex: 1; min-height: 3rem; }
+    .pad button:last-child { margin-left: 1.2rem; flex: 1.5; }
+    .inspect { gap: 0.65rem; font-size: 0.8rem; }
+    .game:fullscreen .screen { width: min(100%, calc((100dvh - 9.5rem) * 1.5)); }
+  }
+  @media (max-height: 32rem) and (orientation: landscape) {
+    .screen { width: min(100%, calc((100dvh - 6.5rem) * 1.5)); margin: auto; }
+  }
+  @media (max-height: 32rem) and (orientation: landscape) and (max-width: 39rem) {
+    .screen { width: min(100%, calc((100dvh - 9.5rem) * 1.5)); }
+  }
+</style>

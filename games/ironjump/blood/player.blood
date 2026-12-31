@@ -1,0 +1,98 @@
+namespace ironjump
+
+priv const BOOST_TICKS: u32 = 360
+
+@derive(Copy)
+priv struct Player {
+    rect: Rect = Rect { x: 224.0, y: 144.0 }
+    vx: f32 = 0.0
+    vy: f32 = 0.0
+    angle: f32 = 0.0
+    jumping: bool = false
+    boost: u32 = 0
+}
+
+priv fn steer(mut player: Player, axis: f32, jump: bool) {
+    if player.boost > 0 { player.boost -= 1 }
+    let limit: f32 = if player.boost > 0 { 5.8 * 1.5 } else { 5.8 }
+    if axis != 0.0 {
+        // Moving right scrolls the world to the left. Reverse more quickly.
+        let accel = axis * 1.1
+        if (axis < 0.0 && player.vx < 0.0) || (axis > 0.0 && player.vx > 0.0) {
+            player.vx -= accel * 3.0
+        }
+        player.vx -= accel
+        player.vx = if axis > 0.0 { player.vx.max(-limit) } else { player.vx.min(limit) }
+    } else if player.vx.abs() < GRAVITY {
+        player.vx = 0.0
+    } else if player.vx > 0.0 {
+        player.vx -= GRAVITY
+    } else {
+        player.vx += GRAVITY
+    }
+    if jump && !player.jumping { player.vy = player.vy.max(7.0) }
+    player.vy = (player.vy - GRAVITY).max(-15.0)
+    player.jumping = true
+}
+
+priv fn blocked(bodies: [Body], i: u64) -> bool {
+    let r = bodies[i].rect
+    for j in 0..bodies.len() {
+        if i == j || !solid(bodies[j]) { continue }
+        let other = bodies[j].rect
+        if collides(other, r) && (other.x > r.x || right(other) < right(r)) {
+            return true
+        }
+    }
+    false
+}
+
+priv fn horizontal(mut world: World) -> bool {
+    let ball = world.player.rect
+    let hit = false
+    for i in 0..world.bodies.len() {
+        let b = world.bodies[i]
+        if !solid(b) || !collides(b.rect, ball) { continue }
+        let dx = overlap_x(b.rect, ball)
+        if b.rect.x <= ball.x {
+            if right(b.rect) >= right(ball) { continue }
+            dx = -dx
+        }
+        // #region push
+        if b.kind == .Crate {
+            world.bodies[i].rect.x += dx
+            if !blocked(world.bodies, i) { continue }
+            world.bodies[i].rect.x -= dx
+        }
+        scroll(mut world, dx, 0.0)
+        // #endregion
+        hit = true
+    }
+    hit
+}
+
+priv fn vertical(mut world: World) {
+    let ball = world.player.rect
+    for i in 0..world.bodies.len() {
+        let b = world.bodies[i]
+        if !solid(b) || !collides(b.rect, ball) { continue }
+        let dy = overlap_y(b.rect, ball)
+        if bottom(b.rect) < bottom(ball) {
+            world.player.vy = world.player.vy.min(0.0)
+            scroll(mut world, 0.0, -dy)
+        } else if b.rect.y > bottom(ball) - TOLERANCE + world.player.vy {
+            world.player.vy = world.player.vy.max(0.0)
+            world.player.jumping = false
+            scroll(mut world, 0.0, dy)
+        }
+    }
+}
+
+priv fn move_player(mut world: World, axis: f32, jump: bool) {
+    steer(mut world.player, axis, jump)
+    scroll(mut world, world.player.vx, 0.0)
+    if horizontal(mut world) { world.player.vx = 0.0 }
+    scroll(mut world, 0.0, world.player.vy)
+    vertical(mut world)
+    world.player.angle -= world.player.vx * 3.0
+}

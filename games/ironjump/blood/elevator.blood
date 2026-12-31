@@ -1,0 +1,130 @@
+namespace ironjump
+
+// Each lift remembers the bodies it started with. Pickups turn invisible
+// instead of being erased, so these indices remain valid for the whole level.
+priv struct Route {
+    x: f32
+    y: f32
+    end_x: f32
+    end_y: f32
+    returning: bool = false
+    animation: u32 = 0
+    attached: Vec<u64> = []
+}
+
+priv fn attachments(bodies: [Body], i: u64) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for j in 0..bodies.len() {
+        if i != j && touches(feet(bodies[j].rect), bodies[i].rect) {
+            result.push(j)
+        }
+    }
+    // A second pass picks up objects resting on the first group.
+    for j in 0..bodies.len() {
+        if j == i || result.contains(j) { continue }
+        let supported = for k in result {
+            if touches(feet(bodies[j].rect), bodies[k].rect) {
+                break true
+            }
+        } else { false }
+        if supported { result.push(j) }
+    }
+    move result
+}
+
+priv fn obstructed(bodies: [Body], ball: Rect, path: Rect) -> bool {
+    if collides(ball, path) { return true }
+    for b in bodies {
+        if b.kind == .Crate && collides(b.rect, path) { return true }
+    }
+    false
+}
+
+priv fn supported_by(r: Rect, path: Rect) -> bool {
+    bottom(r) < bottom(path) && collides(r, path)
+}
+
+// A loose crate that landed on the lift later may need to travel with it.
+priv fn passenger(bodies: [Body], i: u64, attached: Vec<u64>, dx: f32, dy: f32) -> Option<u64> {
+    for j in 0..bodies.len() {
+        if bodies[j].kind != .Crate || attached.contains(j) { continue }
+        let r = feet(bodies[j].rect)
+        if supported_by(r, sweep(bodies[i].rect, dx, dy)) { return .Some(j) }
+        for k in attached {
+            if supported_by(r, sweep(bodies[k].rect, dx, dy)) { return .Some(j) }
+        }
+    }
+    .None
+}
+
+priv fn carry(mut world: World, dx: f32, dy: f32, crate: Option<u64>) {
+    if crate is .Some(j) { world.bodies[j].rect.x += dx }
+    scroll(mut world, -dx, 0.0)
+    let _ = horizontal(mut world)
+    if crate is .Some(j) { world.bodies[j].rect.y += dy }
+    scroll(mut world, 0.0, -dy)
+}
+
+priv fn lift(mut world: World, i: u64) {
+    let id = world.bodies[i].route
+    if world.tick == 1 {
+        let group = attachments(world.bodies, i)
+        world.routes[id].attached = move group
+    }
+    let r = world.bodies[i].rect
+    let route = world.routes[id]
+    let x = if route.returning { route.x } else { route.end_x }
+    let y = if route.returning { route.y } else { route.end_y }
+    let dx = (x - r.x).clamp(-2.0, 2.0)
+    let dy = (y - r.y).clamp(-2.0, 2.0)
+    if dx.abs() < 0.1 && dy.abs() < 0.1 {
+        world.routes[id].returning = !route.returning
+    }
+    if dy == 0.0 {
+        world.bodies[i].frame = 1
+    } else {
+        world.routes[id].animation += 1
+        if world.routes[id].animation == 3 {
+            world.routes[id].animation = 0
+            let step: i32 = if dy < 0.0 { 1 } else { -1 }
+            world.bodies[i].frame = std.num.clamp(world.bodies[i].frame + step, 0, 2)
+        }
+    }
+
+    let path = sweep(r, dx, dy)
+    if obstructed(world.bodies, world.player.rect, path) {
+        dx = 0.0
+        dy = dy.min(0.0)
+    }
+    let ball = feet(world.player.rect)
+    let riding = collides(ball, path)
+    for j in world.routes[id].attached {
+        if collides(ball, sweep(world.bodies[j].rect, dx, dy)) { riding = true }
+    }
+    if riding { carry(mut world, dx, dy, .None) }
+
+    if passenger(world.bodies, i, world.routes[id].attached, dx, dy) is .Some(j) {
+        if collides(ball, sweep(world.bodies[j].rect, dx, dy)) {
+            carry(mut world, dx, dy, .Some(j))
+        } else {
+            world.bodies[j].rect.x += dx
+            world.bodies[j].rect.y += dy
+        }
+    }
+
+    // Route motion changes the lift's position, leaving its endpoints alone.
+    world.bodies[i].rect.x += dx
+    world.bodies[i].rect.y += dy
+    for k in 0..world.routes[id].attached.len() {
+        let j = world.routes[id].attached[k]
+        world.bodies[j].rect.x += dx
+        world.bodies[j].rect.y += dy
+        if world.bodies[j].kind == .Elevator {
+            let other = world.bodies[j].route
+            world.routes[other].x += dx
+            world.routes[other].y += dy
+            world.routes[other].end_x += dx
+            world.routes[other].end_y += dy
+        }
+    }
+}

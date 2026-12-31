@@ -1,0 +1,107 @@
+namespace ironjump
+
+priv struct World {
+    bodies: Vec<Body> = []
+    routes: Vec<Route> = []
+    player: Player = Player {}
+    bg_x: f32 = 0.0
+    bg_y: f32 = 0.0
+    picked: u32 = 0
+    complete: bool = false
+    snapshot_crates: bool = false
+    tick: u32 = 0
+}
+
+// Scrolling changes the two endpoints of a route as well as the lift itself.
+priv fn scroll(mut world: World, dx: f32, dy: f32) {
+    for body in mut world.bodies {
+        body.rect.x += dx
+        body.rect.y += dy
+    }
+    for route in mut world.routes {
+        route.x += dx
+        route.y += dy
+        route.end_x += dx
+        route.end_y += dy
+    }
+    world.bg_x += dx * 0.25
+    world.bg_y += dy * 0.25
+}
+
+priv fn fallen(bodies: [Body], ball: Rect) -> bool {
+    for b in bodies {
+        if solid(b) && b.kind != .Crate && ball.y < bottom(b.rect) { return false }
+    }
+    true
+}
+
+// #region bounce
+priv fn bounce(mut bodies: Vec<Body>, surface: Rect) {
+    for b in mut bodies {
+        if b.kind != .Crate { continue }
+        let r = feet(b.rect)
+        if overlap_y(r, surface) > 0.0 && overlap_x(r, surface) > 30.0 {
+            b.vy = 8.0
+        }
+    }
+}
+// #endregion
+
+priv fn interact(mut world: World, i: u64) {
+    let b = world.bodies[i]
+    let r = b.rect
+    let ball = world.player.rect
+    match b.kind {
+        .Platform | .Crate => {},
+        .Elevator => lift(mut world, i),
+        .Trampoline => {
+            let phase = (world.tick / 6) % 4
+            world.bodies[i].frame = if phase == 1 || phase == 2 { 1 } else { 0 }
+            if !touches(ball, r) && touches(feet(ball), r) {
+                world.player.vy = 9.5
+            }
+            bounce(mut world.bodies, r)
+        },
+        .Magnet => {
+            // The original normalizes negative widths for one-tile magnets.
+            let field = Rect {
+                x: (r.x + 18.0).min(right(r) - 18.0),
+                y: bottom(r), w: (r.w - 36.0).abs(), h: 160.0,
+            }
+            if touches(field, ball) && world.player.vy < 5.0 {
+                world.player.vy = world.player.vy * 0.7 + 1.5
+            }
+        },
+        .Boost => {
+            if b.cooldown > 0 {
+                world.bodies[i].cooldown -= 1
+                if b.cooldown == 1 { world.bodies[i].visible = true }
+            } else if touches(r, ball) {
+                world.bodies[i].visible = false
+                world.bodies[i].cooldown = BOOST_TICKS
+                world.player.boost = BOOST_TICKS
+            }
+        },
+        .Diamond | .Exit => {
+            if b.visible && touches(r, ball) {
+                world.bodies[i].visible = false
+                if b.kind == .Diamond { world.picked += 1 } else { world.complete = true }
+            }
+        },
+    }
+}
+
+// #region tick
+priv fn update(mut world: World, axis: f32, jump: bool) {
+    world.tick += 1
+    for i in 0..world.bodies.len() {
+        interact(mut world, i)
+    }
+    if world.snapshot_crates {
+        snapshot_step(mut world.bodies, world.player.rect)
+    } else {
+        update_crates(mut world.bodies, world.player.rect)
+    }
+    move_player(mut world, axis, jump)
+}
+// #endregion

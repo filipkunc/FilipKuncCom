@@ -1,0 +1,28 @@
+namespace ironjump
+
+// #region append
+priv fn spawn(mut bodies: Vec<Body>) {
+    for b in mut bodies {
+        if b.kind == .Crate { bodies.push(b) }
+    }
+}
+// #endregion
+
+// A single column of crates, as in borrow.rs. Use the game's collision response.
+// #region alias
+priv fn step(mut bodies: Vec<Body>) {
+    let count = bodies.len()
+    let i: u64 = 0
+    for me in mut bodies {
+        me.vy -= GRAVITY
+        me.rect.y -= me.vy
+
+        for j in 0..count {
+            if i == j { continue }
+            let other = bodies[j].rect
+            resolve(mut me, other)
+        }
+        i += 1
+    }
+}
+// #endregion

@@ -1,0 +1,91 @@
+<details>
+  <summary>
+    <span class="label">Note</span>
+    <slot name="summary" />
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </summary>
+  <div class="body"><slot /></div>
+</details>
+
+<style>
+  details {
+    --edge: color-mix(in srgb, var(--link) 20%, var(--rule));
+    --inset: 1rem;
+    margin: 1.25rem 0;
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+  }
+  summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem var(--inset);
+    min-height: 3.25rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--link) 4%, var(--bg));
+    font-weight: 550;
+    line-height: 1.45;
+    text-wrap: balance;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .label {
+    color: var(--link);
+    border-inline-end: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
+    padding-inline-end: 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.075em;
+  }
+  summary svg { color: var(--link); }
+  details[open] summary {
+    border-radius: 6px 6px 0 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  details[open] summary svg { transform: rotate(180deg); }
+  .body { padding-inline: var(--inset); }
+  .body :global(p code) {
+    display: inline-block;
+    max-width: 100%;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  @media (hover: hover) {
+    summary:hover { background: color-mix(in srgb, var(--link) 9%, var(--bg)); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    summary svg { transition: transform 150ms ease; }
+  }
+  @media (max-width: 40rem) {
+    /* Leave room for Copy and wrap commands between tokens, keeping flags intact. */
+    .body :global(.code-wrap > pre) { padding-top: 2.4rem; }
+    .body :global(pre[data-language="sh"]) {
+      padding-inline: 0.7rem;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+    }
+    .body :global(pre[data-language="sh"] .line) {
+      display: inline-block;
+      width: 100%;
+      padding-inline-start: 1rem;
+      text-indent: -1rem;
+      text-wrap: balance;
+    }
+    .body :global(pre[data-language="sh"] .line > span) {
+      display: inline-block;
+      text-indent: 0;
+      white-space: pre;
+    }
+  }
+  @media (max-width: 30rem) {
+    details { --inset: 0.65rem; }
+    summary { gap: 0.5rem; font-size: 0.9375rem; padding-block: 0.65rem; }
+    .label { padding-inline-end: 0.5rem; }
+  }
+</style>

@@ -1,0 +1,179 @@
+---
+title: "Porting IronJump to Blood"
+description: "My old iPhone game has a surprisingly good test for a new programming language. Can I move one crate while checking for collisions with all the others? I tried it in C++, Rust and Blood."
+pubDate: 2026-12-31
+authorship: with-codex
+tags: ["blood", "rust", "c++", "wasm", "game-development"]
+og:
+  kind: screenshot
+  src: puzzle.png
+  alt: "Level 18 at ticks 0 and 60. The ball pushes the lower crate to the wall and the upper one lands behind it."
+---
+
+import ArticleNote from '../../../components/ArticleNote.astro';
+import { bloodFile, port } from './repository';
+import Game from './Game.astro';
+import CollisionCode from './CollisionCode.astro';
+import Crates from './Crates.astro';
+import Tower from './Tower.astro';
+import Shrinking from './Shrinking.astro';
+
+In 2010 I was working on an iPhone game called [IronJump](https://github.com/filipkunc/IronJump).
+You tilted the phone to roll a steel ball and shook it a little bit to jump.
+
+I remember having quite a hard time [porting it from Objective-C to Rust](https://github.com/filipkunc/IronJump/tree/04302c6a0a22735b14fead000e2eecd44cce8b84/Rust).
+I wrote the collision detection myself and I knew pretty well how it worked. In the end I had to basically redo the way I update the game objects to make the borrow checker happy. I had a lot of help from AI with that.
+
+So when I came across a new programming language called [Blood](https://blood-lang.org/), I was curious how much of that I would have to do again.
+
+Hold the **right arrow** for a second and watch the two crates on the right.
+
+<Game />
+
+This is level 18. You can play all 30 levels here. The game logic is written in Blood and compiled to WebAssembly.
+I reused the original iPhone graphics and wrote a small <a href={bloodFile('web/renderer.ts')}>canvas renderer</a> for the browser.
+
+I put the <a href={port}>Blood port</a> right next to the Rust version in the original IronJump repository. If you want to follow along, open <a href={bloodFile('src/collision.blood')}><code>collision.blood</code></a>.
+
+Try it again at **¼ speed** with **Collision boxes** enabled. The twelve orange tiles on the right are actually just two objects.
+What I find funny looking at the game now is that the ball stays in the center of the screen. To roll it to the right I move the whole level to the left. If I hit a wall I have to move everything back a little bit.
+
+## Can a crate collide with itself?
+
+In the [original Objective-C code](https://github.com/filipkunc/IronJump/blob/04302c6a0a22735b14fead000e2eecd44cce8b84/SharedClasses/FPMovablePlatform.m#L146-L185) I simply passed the game to each object.
+A falling crate went through all the objects and checked for collisions with the platforms. A crate is also a platform, so I had this very sophisticated check in there, `platform != self`.
+
+I simplified the code quite a bit here. I have just two crates, 32 pixels high, one on top of the other.
+The bottom one is `bodies[0]`. I am moving the top one, `bodies[1]`.
+In my game positive speed means up, hence the minus sign when I update `y`.
+
+<CollisionCode group="borrow" />
+
+My first reaction to [E0502](https://doc.rust-lang.org/error_codes/E0502.html) was pretty much *I just checked for this three lines above!*
+
+In the [Rust port](https://github.com/filipkunc/IronJump/blob/04302c6a0a22735b14fead000e2eecd44cce8b84/Rust/src/game/world.rs#L27-L64) I kept the original object hierarchy and ended up with a `Vec<Box<dyn GameObject>>`.
+Select **Rust · split** above. With [`split_at_mut`](https://doc.rust-lang.org/std/primitive.slice.html#method.split_at_mut) I can give the crate everything to the left and right of it in the vector. The funny thing is that now I can remove my check altogether.
+
+In **C++** I can write the loop almost exactly as I did in Objective-C. **Blood** is quite happy to let me change every crate in the vector. As soon as I ask the same vector where the other crate is, I get an error.
+
+<ArticleNote>
+<span slot="summary">What about calling <code>push_back</code> inside the loop?</span>
+
+This is the example I usually think of when talking about modifying a vector while iterating over it.
+
+<CollisionCode group="append" />
+
+A reallocation invalidates `b`. Even if I call `reserve` first, `push_back` [invalidates the end iterator](https://eel.is/c++draft/vector.modifiers) saved by the [range-based for loop](https://eel.is/c++draft/stmt.ranged).
+Here I could easily collect the new crates in a second vector and append them after the loop.
+
+In IronJump I already have both crates when I load the level. The size of the vector never changes.
+
+</ArticleNote>
+
+## I could just copy the vector
+
+When I tried adding a crate inside the loop, [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) suggested iterating over a clone.
+That gave me an idea for the collision detection. I made a copy of the vector at the beginning of each update and used the positions from the copy.
+
+I update the game 60 times a second. How much difference can one tick make?
+
+Both crates are already falling at one pixel per tick. Gravity adds another 0.22.
+
+<Crates />
+
+On the left I move the bottom crate first, from 64 to 65.22. The top one follows it from 32 to 33.22.
+
+On the right the top crate lands on a crate which is **no longer there**. In the copy it is still at 64.
+Landing also sets the vertical speed to zero. Drag the slider to tick 20 and there is already a gap of **24.40 pixels**.
+
+Now check **Upper crate first**. I can introduce the same bug in my original algorithm just by changing the order of two objects in the level file.
+
+## Copying one crate
+
+In Blood I put the rectangle, speed and a few other variables into a small `Body` struct and added [`@derive(Copy)`](https://github.com/anomalyco/blood/blob/v0.0.28/docs/guide/language.md).
+Here is the actual code running in the game above, including the collision with the ball. **Snapshot** is the version on the right in the diagram.
+
+<CollisionCode group="fix" />
+
+I quite like `resolve(mut next, bodies[j].rect)`. I can see which of the two objects I am going to change just by looking at the call.
+
+Of course I had to try the same thing in Rust. Have a look at **Rust · copy**. I moved `mut` to the left of `me`, removed the `&` and added one assignment at the end. It compiles.
+
+<ArticleNote>
+<span slot="summary">Does Blood allocate anything when I copy a crate?</span>
+
+I put [`@budget(max_heap_allocs: 0)`](https://github.com/anomalyco/blood/blob/v0.0.28/docs/blood-defaults.md#budgets) above `update_crates`. The native tests passed.
+When I put it above `snapshot_step`, the native test stopped with `heap_budget_exceeded` on the vector copy. To my surprise the same test passed with `--engine vm` in 0.0.28.
+
+I also tried removing `Copy` from `Body`. Blood complained about `let next = bodies[i]`. I could make it compile again by explicitly calling `bodies[i].clone()`.
+You can <a href={bloodFile('test/borrow.sh')}>run the compiler examples</a> with the same version I used. Blood is still in [pre-alpha](https://github.com/anomalyco/blood/blob/v0.0.28/README.md) and I expect quite a few things will change.
+
+</ArticleNote>
+
+## Would I even notice this in the game?
+
+I had a pretty good reference implementation in Rust, so I [ran both games](https://github.com/filipkunc/IronJump/blob/04302c6a0a22735b14fead000e2eecd44cce8b84/Rust/README.md#code-layout) with the same inputs.
+Three runs per level, 600 ticks each. All the object positions and animation frames matched for **54,000 ticks**.
+
+Then I switched the Blood version to use the copy of the whole vector and <a href={bloodFile('test/compare.sh')}>ran the comparison again</a>.
+The first difference was on level 18 at tick 18. The top crate was off by 0.000015 pixels. Good luck debugging that by playing the game.
+
+Level 27 is conveniently called *Collisions*. There are seven crates on top of each other and most of them are outside the screen.
+I had to zoom out and stop following the ball to see this.
+
+<Tower />
+
+Try moving the slider one tick at a time starting at 63.
+On the right each crate has to wait one more tick for the one below it to start falling.
+By tick 86 the top crate is **23.10 pixels** behind. At tick 92 both stacks look exactly the same again.
+
+<h2 id="property-tests">A property test for IronJump</h2>
+
+I could let a fuzzer press left, right and jump for a couple of hours. How would it know it found this bug?
+I started this post by asking you to separate two crates.
+
+Now take away the floor, put the ball somewhere far away and give all the crates in a stack the same speed.
+**After one tick they should still be touching.**
+
+In [my Rust unit test](https://github.com/filipkunc/IronJump/blob/04302c6a0a22735b14fead000e2eecd44cce8b84/Rust/src/game/world.rs#L193-L208) I hardcoded the two positions, `65.22` and `33.22`.
+I ported that test to Blood as well. Then I noticed Blood has [property tests](https://github.com/anomalyco/blood/blob/v0.0.28/docs/guide/testing.md#tests-and-assertions) built in.
+
+<CollisionCode group="tests" />
+
+I ran `blood test` with `--seeds 1024`. To fuzz the same property I only had to change that to `--fuzz 1024`.
+Both passed. I replaced `update_crates` with `snapshot_step` and both failed on the very first try.
+
+Well, there are only seven possible stack heights and sixteen speeds. I tried them all with two nested loops.
+All 112 combinations failed.
+
+What I like about Blood is what it did *after* the test failed.
+It recorded both answers to `t.pick` on the `Tape`. I got `2` and `4`, so four crates falling at four pixels per tick.
+Blood then tried smaller numbers to see if it could still break my game.
+
+<Shrinking />
+
+Even starting at rest I get a gap of 0.22 pixels just from gravity.
+Apparently in 2010 I thought [`deceleration`](https://github.com/filipkunc/IronJump/blob/04302c6a0a22735b14fead000e2eecd44cce8b84/SharedClasses/FPPlayer.m#L23-L24) was a good name for it.
+
+<ArticleNote>
+<span slot="summary">How I got the three stacks above</span>
+
+Open the last test in <a href={bloodFile('src/experiment.blood')}><code>src/experiment.blood</code></a> and replace `update_crates` with `snapshot_step`.
+From <a href={port + '#follow-one-collision'}>IronJump/Blood</a> I ran seed 0 three times with different limits on [shrinking](https://github.com/anomalyco/blood/blob/v0.0.28/docs/guide/testing.md#blood-test-flags). I used Blood 0.0.28.
+
+```sh
+blood test -k 'a falling stack' --seed 0 --shrink-probes 0
+blood test -k 'a falling stack' --seed 0 --shrink-probes 4
+blood test -k 'a falling stack' --seed 0
+```
+
+</ArticleNote>
+
+I was quite happy with my new test until I put `update_crates` back and commented out <a href={bloodFile('src/collision.blood', 98)}><code>bodies[i] = next</code></a>.
+
+**All 1,024 cases passed.** My old unit test failed immediately with `64.0 != 65.22`.
+
+Of course, if I don’t move any of the crates they stay together very nicely.
+The bottom crate starts at 256, so I tried adding `assert bodies[0].rect.y > 256.0` right after `update_crates`. That caught it.
+
+I called my test `a falling stack stays together` and completely forgot to check the *falling* part.
