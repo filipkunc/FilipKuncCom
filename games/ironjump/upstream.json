@@ -1,0 +1,21 @@
+{
+  "revision": "67a068656647e0cbf21549038256c0a259d4fb4d",
+  "sources": {
+    "blood/package.blood": "package.blood",
+    "blood/abi.blood": "src/abi.blood",
+    "blood/collision.blood": "src/collision.blood",
+    "blood/elevator.blood": "src/elevator.blood",
+    "blood/experiment.blood": "src/experiment.blood",
+    "blood/player.blood": "src/player.blood",
+    "blood/world.blood": "src/world.blood",
+    "blood/world_tests.blood": "src/world_tests.blood",
+    "engine.ts": "web/engine.ts",
+    "game.ts": "web/game.ts",
+    "renderer.ts": "web/renderer.ts",
+    "test/borrow.cpp": "test/borrow.cpp",
+    "test/borrow.rs": "test/borrow.rs",
+    "test/rejected.blood": "test/rejected.blood.in",
+    "test/host.cpp": "test/host.cpp",
+    "test/reference.rs": "test/reference.rs"
+  }
+}

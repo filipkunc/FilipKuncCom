@@ -1,0 +1,154 @@
+---
+import { readFileSync } from 'node:fs';
+import { Frame, Input, IronJump } from '../../../../games/ironjump/engine';
+import levels from '../../../../games/ironjump/assets/levels.json';
+import atlas from '../../../../games/ironjump/assets/levelatlas.png?url';
+import ball from '../../../../games/ironjump/assets/ball.png?url';
+
+// Level 27, holding right from the start. Undo the game's camera motion
+// using the floor as a fixed point, keeping the whole stack in view.
+const { instance } = await WebAssembly.instantiate(readFileSync('games/ironjump/ironjump.wasm'));
+const game = new IronJump(instance);
+const { data } = levels.find(level => level.name === 'collisions')!;
+const blocks: { kind: number; x: number; y: number; w: number; h: number; k: number }[] = [];
+for (let i = Input.origin, k = Frame.objects; i < data.length; i += Input.stride, k += Frame.stride) {
+  const [kind, x, y, w, h] = data.slice(i, i + 5);
+  if (kind === 0 || kind === 1) blocks.push({ kind, x, y, w, h, k });
+}
+const floor = blocks.find(b => b.kind === 0)!;
+const highest = blocks.reduce((a, b) => a.y < b.y ? a : b);
+const first = 45, last = 95, initial = 86;
+const round = (v: number) => Number(v.toFixed(2));
+function record(snapshot: boolean) {
+  const frames = [];
+  game.load(data, snapshot);
+  let startY = 0;
+  for (let tick = 1; tick <= last; tick++) {
+    const frame = game.step(1, false);
+    if (tick < first) continue;
+    const dx = floor.x - frame[floor.k], dy = floor.y - frame[floor.k + 1];
+    const y = frame[highest.k + 1] + dy;
+    if (tick === first) startY = y;
+    const poses = blocks.map(({ k }) => [round(frame[k] + dx), round(frame[k + 1] + dy)]);
+    poses.push([round(224 + dx), round(144 + dy)]);
+    frames.push({ poses, angle: round(frame[Frame.angle]), drop: round(y - startY) });
+  }
+  game.close();
+  return frames;
+}
+const traces = [record(false), record(true)];
+const shown = traces.map(t => t[initial - first]);
+const startLine = traces[0][0].poses[blocks.indexOf(highest)][1];
+---
+
+<figure id="tower" aria-label="The crate stack in level 27" data-traces={JSON.stringify(traces)}>
+  <div class="panels">
+    {shown.map(({ poses, angle, drop }, i) => (
+      <div class="panel">
+        <strong>{i ? 'Snapshot' : 'In order'}</strong>
+        <span>Top fell <output>{drop.toFixed(2)} px</output></span>
+        <svg viewBox="416 192 448 576" aria-hidden="true">
+          <defs>
+            {[133, 100].map((x, kind) => (
+              <pattern id={`tile-${i}-${kind}`} width="32" height="32" patternUnits="userSpaceOnUse">
+                <svg width="32" height="32" viewBox={`${x} 1 32 32`}>
+                  <image href={atlas} width="512" height="128" />
+                </svg>
+              </pattern>
+            ))}
+          </defs>
+          <path d={`M470 ${startLine}h240`} class="start" />
+          {blocks.map(({ kind, w, h }, j) =>
+            <g transform={`translate(${poses[j].join(' ')})`}>
+              <rect width={w} height={h} fill={`url(#tile-${i}-${kind})`} />
+              <rect x="1" y="1" width={w - 2} height={h - 2} class:list={['outline', { crate: kind === 1 }]} />
+            </g>
+          )}
+          <g transform={`translate(${poses[blocks.length].join(' ')})`}>
+            <image href={ball} width="32" height="32" transform={`rotate(${angle} 16 16)`} />
+          </g>
+        </svg>
+      </div>
+    ))}
+  </div>
+  <div class="timeline">
+    <button type="button" hidden>Replay</button>
+    <span>Tick <output>{initial}</output></span>
+    <input type="range" min={first} max={last} value={initial} aria-label="Level 27 tick" hidden />
+    <span>Difference <output>{(shown[0].drop - shown[1].drop).toFixed(2)} px</output></span>
+  </div>
+  <figcaption>Level 27 with Right held down. The camera stays with the floor. The dashed line marks the top of the stack at tick 45. Replay runs at one fifth speed.</figcaption>
+</figure>
+
+<script>
+  const root = document.querySelector<HTMLElement>('#tower')!;
+  const traces: { poses: number[][], angle: number, drop: number }[][] = JSON.parse(root.dataset.traces!);
+  const slider = root.querySelector('input')!;
+  const replay = root.querySelector('button')!;
+  const labels = root.querySelectorAll('.timeline output');
+  const panels = root.querySelectorAll('.panel');
+  let timer: number | undefined;
+  function stop() {
+    window.clearInterval(timer);
+    timer = undefined;
+    replay.textContent = 'Replay';
+  }
+  function show() {
+    const tick = slider.valueAsNumber;
+    const frames = traces.map(t => t[tick - Number(slider.min)]);
+    panels.forEach((panel, i) => {
+      const { poses, angle, drop } = frames[i];
+      panel.querySelectorAll('g').forEach((group, j) => {
+        group.setAttribute('transform', 'translate(' + poses[j].join(' ') + ')');
+      });
+      panel.querySelector('g image')!.setAttribute('transform', 'rotate(' + angle + ' 16 16)');
+      panel.querySelector('output')!.textContent = drop.toFixed(2) + ' px';
+    });
+    labels[0].textContent = String(tick);
+    labels[1].textContent = Math.abs(frames[0].drop - frames[1].drop).toFixed(2) + ' px';
+    if (tick === Number(slider.max)) stop();
+  }
+  replay.addEventListener('click', () => {
+    if (timer !== undefined) return stop();
+    replay.textContent = 'Stop';
+    slider.value = slider.min;
+    show();
+    timer = window.setInterval(() => { slider.stepUp(); show(); }, 1000 / 12);
+  });
+  slider.hidden = replay.hidden = false;
+  slider.addEventListener('input', () => { stop(); show(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  show();
+</script>
+
+<style>
+  figure { margin: 1.5rem 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .panels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .panel {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    padding-top: 0.65rem; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  }
+  strong, .panel span { padding: 0 0.75rem; }
+  .panel > svg { display: block; width: 100%; }
+  .start { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 6; }
+  .outline { fill: none; stroke: #91d4f7; stroke-width: 2; }
+  .crate { stroke: #ffb248; }
+  .timeline { margin: 0.6rem 0 0.35rem; display: flex; align-items: center; gap: 0.65rem; }
+  .timeline span:last-child { margin-left: auto; }
+  .timeline span:last-child output { color: var(--accent); font-weight: 600; }
+  button {
+    font: inherit; color: var(--link); background: var(--bg); cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--fg) 20%, var(--bg));
+    min-width: 4.25rem; min-height: 2.5rem; border-radius: 5px;
+  }
+  button:hover { border-color: var(--link); }
+  input { flex: 1; min-width: 0; margin: 0; height: 2rem; accent-color: var(--link); }
+  figcaption { color: var(--muted); }
+  @media (max-width: 34rem) {
+    .panel { display: grid; justify-items: center; justify-content: stretch; grid-template-columns: minmax(0, 1fr); }
+    .panel span { padding-inline: 0.1rem; }
+    .timeline { flex-wrap: wrap; row-gap: 0; }
+    input { order: 1; flex: 1 0 100%; }
+  }
+</style>

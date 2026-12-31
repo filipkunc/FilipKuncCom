@@ -1,0 +1,85 @@
+namespace ironjump
+
+// The host supplies the player origin and seven numbers per object in XML
+// order (kind, x, y, width, height, endX, endY). See import_levels.py.
+priv fn kind(code: f32) -> Option<Kind> {
+    match code.to_i32() {
+        0 => .Some(.Platform),
+        1 => .Some(.Crate),
+        2 => .Some(.Elevator),
+        3 => .Some(.Diamond),
+        4 => .Some(.Exit),
+        5 => .Some(.Trampoline),
+        6 => .Some(.Magnet),
+        7 => .Some(.Boost),
+        _ => .None,
+    }
+}
+
+priv fn load(data: [f32]) -> Option<World> {
+    if data.len() < 2 || (data.len() - 2) % 7 != 0 { return .None }
+    let world = World {}
+    for i in 0..((data.len() - 2) / 7) {
+        let k = 2 + i * 7
+        let .Some(tag) = kind(data[k]) else { return .None }
+        let r = Rect { x: data[k + 1], y: data[k + 2], w: data[k + 3], h: data[k + 4] }
+        let body = Body { kind: tag, rect: r }
+        if tag == .Elevator {
+            body.route = world.routes.len()
+            world.routes.push(Route { x: r.x, y: r.y, end_x: data[k + 5], end_y: data[k + 6] })
+        }
+        world.bodies.push(body)
+    }
+    scroll(mut world, world.player.rect.x - data[0], world.player.rect.y - data[1])
+    .Some(move world)
+}
+
+// The caller owns a reusable array. No addresses into Vec storage escape.
+priv fn write_frame(world: World, mut out: [f32]) {
+    out[0] = world.bg_x
+    out[1] = world.bg_y
+    out[2] = world.player.angle
+    out[3] = world.player.boost.to_f32()
+    out[4] = world.player.vx
+    out[5] = world.player.vy
+    out[6] = world.picked.to_f32()
+    out[7] = if world.complete { 1.0 } else { 0.0 }
+    out[8] = if fallen(world.bodies, world.player.rect) { 1.0 } else { 0.0 }
+    for i in 0..world.bodies.len() {
+        let b = world.bodies[i]
+        let k = 9 + i * 3
+        out[k] = b.rect.x
+        out[k + 1] = b.rect.y
+        out[k + 2] = if b.visible { b.frame.to_f32() } else { -1.0 }
+    }
+}
+
+@export("ij_load")
+pub fn start(data: [f32], snapshot_crates: bool, mut out: [f32]) -> u64 {
+    let .Some(world) = load(data) else { return 0 }
+    if out.len() != 9 + world.bodies.len() * 3 { return 0 }
+    world.snapshot_crates = snapshot_crates
+    write_frame(world, mut out)
+    match std.hot.try_box_new(move world) {
+        .Ok(handle) => handle,
+        .Err(_) => 0,
+    }
+}
+
+// #region export
+@export("ij_tick")
+pub fn tick(handle: u64, axis: f32, jump: bool, mut out: [f32]) -> bool {
+    let .Some(world) = std.hot.try_box_take<World>(handle) else { return false }
+    let fits = out.len() == 9 + world.bodies.len() * 3
+    if fits {
+        update(mut world, axis, jump)
+        write_frame(world, mut out)
+    }
+    std.hot.try_box_put(handle, move world).is_none() && fits
+}
+// #endregion
+
+@export("ij_free")
+pub fn release(handle: u64) -> bool {
+    std.hot.try_box_drop<World>(handle)
+}
