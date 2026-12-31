@@ -178,10 +178,13 @@ test('the demo runs the same game and preserves an unfinished line', async ({ pa
   await page.locator('#type-in [data-key=LIST]').click();
   await expect.poll(() => readScreen(page)).toContain(source + '\nOk');
   await page.locator('#type-in [data-about=JUMP] .swap').click();
-  await page.locator('#type-in [data-key=RUN]').click();
+  const run = page.locator('#type-in [data-key=RUN]');
+  await run.click();
+  // RUN queues behind the new line 50. Wait for typing and the walk separately.
+  await expect(run).not.toHaveAttribute('aria-busy', 'true', { timeout: 10_000 });
+  await expect.poll(() => readScreen(page), { timeout: 10_000 }).toContain('OUCH!\nOk');
   // The robot has a magenta antenna where the smiley had white pixels.
   await waitForInk(page, 2, 165, 140);
-  await expect.poll(() => readScreen(page)).toContain('OUCH!\nOk');
   await page.getByRole('button', { name: 'Type it in', exact: true }).click();
   await type(page, '"HELLO"');
   await type(page, 'RUN');
