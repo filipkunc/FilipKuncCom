@@ -1,0 +1,618 @@
+---
+import ArticleNote from '../../../components/ArticleNote.astro';
+import source from './jump.bas?raw';
+import Basic from './Basic.astro';
+import KeyArrow from './KeyArrow.astro';
+import KeyHints from './KeyHints.astro';
+import jump from './jump.png?url';
+import Sprite from './Sprite.astro';
+import { bot, jet } from './sprites.mjs';
+import licenses from './vendor/licenses.txt?url';
+import biosSource from './vendor/glabios-0.8.0-source.zip?url';
+
+const listing = source.trim().split(/\r?\n/);
+const download = 'data:text/plain;charset=us-ascii,' + encodeURIComponent([...listing, ''].join('\r\n'));
+const lines = new Map(listing.map(line => [parseInt(line), line]));
+const snake = 'PRINT "XXXXX";CHR$(1);"    O"';
+const robotLine = '50 BLOAD"BOT.PIC",VARPTR(HERO(0))';
+const games = [
+  { name: 'JUMP', art: ['.333333.', '3......3', '3.3..3.3', '3......3', '3.3333.3', '3..33..3', '3......3', '.333333.'] },
+  { name: 'LASER', art: jet },
+  { name: 'CLIMB', art: bot },
+  { name: 'DRAW', art: ['.....22.', '....2322', '...1132.', '..1111..', '.1111...', '.331....', '333.....', '3.......'] },
+];
+const lessons = [
+  {
+    title: 'Find a hero',
+    intro: 'Click the screen to type. Press Enter after each line. You can also tap individual lines below. Type\u00a0&\u00a0run sends the whole step, including RUN.',
+    code: [10, 20, 30],
+    result: 'RUN starts the program. See him in the top left corner? SCREEN 1 turns on graphics, CLS clears the screen and CHR$(1) gives us the smiley.',
+  },
+  {
+    title: 'Pick him up',
+    intro: 'Keep the first three lines. DIM makes room for a picture called HERO. GET copies the little square from pixel (0,0) to (7,7) into it.',
+    code: [40, 50, 60, 70, 100],
+    result: 'We’ve made a sprite! LINE draws the floor. PUT places the sprite on it. WALK and HOP both start at zero, so the top of his head is at (0,140).',
+  },
+  {
+    title: 'A whole row of them',
+    intro: 'I left a gap before line 100 on purpose. Type these two lines. BASIC sorts them by number.',
+    code: ['90 FOR WALK=0 TO 310 STEP 12', 190],
+    result: 'FOR and NEXT repeat line 100 with WALK set to 0, 12, 24 and so on. How do we get rid of the old faces?',
+  },
+  {
+    title: 'Make him walk',
+    intro: 'Type line 90 again to replace it. Now he takes two pixels per step. Look at line 140. Does it look familiar?',
+    code: [90, 120, 130, 135, 140],
+    result: 'The loop on lines 120 and 130 slows him down. WAIT helps reduce flicker. The second PUT erases the face. For a faster walk, change 80 to 30 on line 120.',
+  },
+  {
+    title: 'Give him a jump',
+    intro: 'INKEY$ checks which key you pressed. There’s one space between the quotes. Press Space while he’s walking.',
+    code: [150, 160, 170, 180],
+    result: 'At each step we add LIFT to HOP. First 9, then 8, then 7. When LIFT goes negative, he comes back down. We subtract HOP from 140 because the screen counts pixels from the top.',
+  },
+  {
+    title: 'One brick',
+    intro: 'BF draws a filled box. The 2 is its color. POINT checks the color of one pixel just ahead of his feet. If it’s 2, we’ve hit the brick.',
+    code: [80, 110, 115, 200],
+    result: `Let him run straight into the brick. Then type RUN again. Press Space when he’s about two faces away. Type LIST to see all ${listing.length} lines.`,
+    next: 'Try a .PIC →',
+  },
+];
+const steps = [
+  ...lessons,
+  {
+    title: 'A robot from the floppy',
+    intro: 'Replace just line 50. Instead of cutting out the face, BLOAD reads a picture from the floppy. VARPTR tells it where HERO lives in memory.',
+    code: [robotLine],
+    result: 'The robot fits in the same 8×8 square. He can already walk and jump. Switch to CGA to see his colors.',
+    next: 'Draw the jump →',
+  },
+  {
+    title: 'Draw the whole jump',
+    intro: 'Line 50 brings the smiley back. Skip it to keep the robot. Typing 140 by itself deletes the second PUT. Line 90 gives him a longer stride and line 150 makes him jump at pixel 96.',
+    code: [50, '140', '90 FOR WALK=0 TO 310 STEP 8', '150 IF WALK=96 THEN LIFT=9'],
+    result: 'What happens if you change the 9 to a 6? Or a 12?',
+    next: 'Play again →',
+  },
+  {
+    title: 'Put the game back',
+    intro: 'Restore these three lines to take control of the jump again.',
+    code: [90, 140, 150],
+    result: 'Try adding a second brick. There’s room for one at line 85. I’ve left a hint below the computer.',
+  },
+];
+---
+
+<figure class="type-in" aria-label="GW-BASIC type-in game" id="type-in">
+  <noscript>
+    <img src={jump} width="1030" height="322" alt="A trail of smileys jumping over a brick." />
+    <p>Turn on JavaScript to use the 286, or follow these steps in GW-BASIC on your own computer.</p>
+  </noscript>
+  <div class="workspace">
+    <div class="views" role="group" aria-label="What to do on the 286" hidden>
+      <button type="button" data-view="type" aria-pressed="true">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path fill-rule="evenodd" d="M0 4h20v13H0zM1.5 5.5v10h17v-10zM3 7h2v1.5H3zm4 0h2v1.5H7zm4 0h2v1.5h-2zm4 0h2v1.5h-2zM3 10h2v1.5H3zm4 0h2v1.5H7zm4 0h2v1.5h-2zm4 0h2v1.5h-2zM6 13h8v1.5H6z" />
+        </svg>
+        Type it in
+      </button>
+      <button type="button" data-view="paper" aria-pressed="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M2 2h16v16H2zM2 7.3h16M2 12.7h16M7.3 2v16M12.7 2v16" fill="none" stroke="currentColor" stroke-width="1.45" />
+          <path d="M7.3 7.3h5.4v5.4H7.3z" />
+        </svg>
+        Graph paper
+      </button>
+      <button type="button" data-view="games" class="demo" aria-pressed="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M4 2h2v1h2v1h2v1h2v1h2v1h2v1h2v4h-2v1h-2v1h-2v1h-2v1H8v1H6v1H4z" />
+        </svg>
+        Play
+      </button>
+    </div>
+    <div class="machine" data-display="lcd" hidden>
+      <div class="bezel">
+        <div class="label">
+          <div class="brand">
+            <i aria-hidden="true"></i>
+            <div class="specs">
+              <span class="cpu">286 <span>· 6 MHz</span></span>
+              <span class="language">GW-BASIC</span>
+            </div>
+            <a href="https://www.pcjs.org/" target="_blank" rel="noopener" aria-label="PCjs (opens in a new tab)">PCjs<span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="modes" role="group" aria-label="Display">
+            <button type="button" data-mode="lcd" aria-pressed="true">LCD</button>
+            <button type="button" data-mode="cga" aria-pressed="false">CGA</button>
+          </div>
+        </div>
+        <div class="screen">
+          <svg width="0" height="0" aria-hidden="true">
+            <defs>
+              <filter id="toshiba-lcd" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+                <feColorMatrix type="matrix" values="
+                  -.46 -.37 -.27 0 .785
+                  -.39 -.32 -.21 0 .845
+                  -.13 -.12 -.06 0 .655
+                     0    0    0 1 0" />
+              </filter>
+            </defs>
+          </svg>
+          <div class="display"></div>
+          <span class="status" role="status">Starting the 286…</span>
+        </div>
+        <div class="keys" role="group" aria-label="GW-BASIC shortcuts">
+          <button type="button" data-key="RUN">Run</button>
+          <button type="button" data-key="LIST">List</button>
+          <button type="button" data-key="Esc" title="Clear the current line">Esc</button>
+          <button type="button" data-key="ArrowUp" class="drawing" aria-label="Up arrow" hidden><KeyArrow symbol="↑" /></button>
+          <button type="button" data-key="ArrowLeft" class="steer" aria-label="Left arrow" hidden><KeyArrow symbol="←" /></button>
+          <button type="button" data-key="ArrowDown" class="drawing" aria-label="Down arrow" hidden><KeyArrow symbol="↓" /></button>
+          <button type="button" data-key="ArrowRight" class="steer" aria-label="Right arrow" hidden><KeyArrow symbol="→" /></button>
+          <button type="button" data-key="Break" title="Interrupt a running program">Break</button>
+          <button type="button" data-key="Enter" class="drawing" title="Save and play" hidden>Enter</button>
+          <button type="button" data-key="Space">Space<span class="key-action"></span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide">
+      <p class="play-error" role="alert" hidden>Couldn’t load the game. Your program is still here. Try again.</p>
+      <div class="steps">
+        {steps.map(({ title, intro, code, result, next }, index) => (
+          <section aria-label={title} data-next={next ?? `${steps[index + 1]?.title ?? 'Next'} →`}>
+            <div class="lesson-heading">
+              <div>
+                <span class="step-number">{index < lessons.length ? `Step ${index + 1} of ${lessons.length}` : 'Extra credit'}</span>
+                <h3>{title}</h3>
+              </div>
+              <button type="button" class="type-run" hidden disabled>Type &amp; run</button>
+            </div>
+            {index === lessons.length && <span class="robot"><Sprite rows={bot} /></span>}
+            <p><KeyHints text={intro} /></p>
+            <div class="type-lines">
+              {[...code, 'RUN'].map((entry) => {
+                const line = typeof entry === 'string' ? entry : lines.get(entry)!;
+                return (
+                  <button type="button" class="send" data-line={line} aria-label={`Type ${line} and press Enter`} disabled>
+                    <Basic source={line} inline />
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M14 3v7H2m4-4-4 4 4 4" />
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
+            <p><KeyHints text={result} /></p>
+            {index === lessons.length - 1 && <p><a href="#graph-paper" data-play="PAPER">Draw your own hero on graph paper →</a></p>}
+            {index === 0 && (
+              <ArticleNote compact class="snake">
+                <span slot="summary">My father’s Snake game</span>
+                <p>Let’s put him back on the end of those Xs. Type this at the prompt without a line number. It prints one row and leaves your program alone.</p>
+                <button type="button" class="send" data-line={snake} aria-label="Print the snake" disabled>
+                  <Basic source={snake} inline /> ↵
+                </button>
+              </ArticleNote>
+            )}
+          </section>
+        ))}
+      </div>
+      <div class="paging" hidden>
+        <button type="button" class="back" disabled>← Back</button>
+        <button type="button" class="next">Next →</button>
+      </div>
+      <div class="playing" hidden>
+        <div data-about="PAPER" hidden>
+          <div class="lesson-heading">
+            <h3>Draw your hero</h3>
+            <button type="button" class="apply" disabled>Run drawing</button>
+          </div>
+          <p><span class="paper-hint">Color a square. </span>Press <kbd class="spacebar">Space</kbd> just before the brick.</p>
+          <div class="pad-holder"></div>
+          <div class="paper-actions">
+            <button type="button" class="send swap" data-line="LIST 210-280" disabled title="At Ok, show the eight rows in BASIC" aria-label="List the eight DATA rows in GW-BASIC">
+              <Basic source="LIST 210-280" inline /> ↵
+            </button>
+            <a class="full-sheet" href="#graph-paper">Full sheet &amp; download ↓</a>
+          </div>
+        </div>
+        <div data-about="JUMP">
+          <h3>Jump the brick</h3>
+          <p>Press <kbd class="spacebar">Space</kbd> when there’s room for two more faces between him and the brick.</p>
+          <p>Want to play as a robot? At <code>Ok</code>, tap this line and press <kbd>Run</kbd>.</p>
+          <button type="button" class="send swap" data-line={robotLine} disabled>
+            <Basic source={robotLine} inline /> ↵
+          </button>
+        </div>
+        <div data-about="CLIMB" hidden>
+          <h3>Get the robot home</h3>
+          <p><KeyHints text="Tap ← or → to turn. He keeps walking until you turn again or he hits the edge. Jump with Space." /></p>
+          <p>Land on the top platform. You can turn in midair. Try <code>DRAW.BAS</code> to change how he looks.</p>
+        </div>
+        <div data-about="LASER" hidden>
+          <h3>One jet, one bug</h3>
+          <p><KeyHints text="Hold ← or → to fly. Tap for a small correction. When the bug is above the nose, press Space to fire." /></p>
+          <p>If you miss, you can shoot again. Get it before it flies past.</p>
+        </div>
+        <div data-about="DRAW" hidden>
+          <h3>Draw your own robot</h3>
+          <p><KeyHints text="Move the frame with ← ↑ ↓ →. Press Space to change the color inside it. Switch to CGA to see all four colors." /></p>
+          <p>Press <kbd>Enter</kbd> to save your robot and play. Download the picture before reloading the page.</p>
+        </div>
+        <button type="button" class="download-bot" hidden>Download saved BOT.PIC</button>
+        <div class="directory">
+          <span class="step-number">On the floppy</span>
+          <div class="games" role="group" aria-label="Programs on the floppy">
+            {games.map(({ name, art }) => (
+              <button type="button" data-play={name}><Sprite rows={art} />{name}.BAS</button>
+            ))}
+          </div>
+          <p>At <code>Ok</code>, type <code>RUN</code> to play again or <code>LIST</code> to see the code.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>
+    <button type="button" class="restart" hidden>Start over</button>
+    <span class="paused" hidden>Return to <b>Type it in</b> to pick up where you left off.</span>
+    <span><a href="https://www.pcjs.org/">PCjs</a> © 2012–2026 <a href="https://github.com/jeffpar">Jeff Parsons</a></span>
+  </figcaption>
+  <ArticleNote compact>
+    <span slot="summary">Made a typo?</span>
+    <p>Lowercase works too. After <code>RUN</code>, wait for <code>Ok</code> before the next step.</p>
+    <p>Press <kbd>Esc</kbd> to clear the line you’re typing. If you already pressed <kbd>Enter</kbd>, type the whole line again with the same number. A number on its own deletes the line. <code>LIST</code> shows what BASIC kept.</p>
+    <p>If BASIC puts the cursor on a line after a syntax error, use the arrow keys to correct it, then press <kbd>Enter</kbd>. You can also tap the correct line in the guide to replace it. Use the <kbd>Break</kbd> button to interrupt a running program.</p>
+    <p>Moving between steps only changes the instructions. Your program stays in memory until you start over or reload this page.</p>
+  </ArticleNote>
+  <ArticleNote compact label="Code" class="listing">
+    <span slot="summary">JUMP.BAS · All {listing.length} lines</span>
+    <Basic source={source} />
+    <a download="JUMP.BAS" href={download}>Download JUMP.BAS</a>
+  </ArticleNote>
+  <ArticleNote compact>
+    <span slot="summary">What’s running here?</span>
+    <p>This is a 6 MHz 80286 in <a href="https://www.pcjs.org/">PCjs</a> with an XT chipset and CGA graphics. LCD gives you the blue on green I remember from the Toshiba. Switch to CGA to see all four colors without interrupting the game.</p>
+    <p>The 286 starts from a snapshot at the <code>Ok</code> prompt. It runs <a href="https://msbasic.pcjs.org/">Jeff Parsons’s build</a> of <a href="https://github.com/microsoft/GW-BASIC">Microsoft’s GW-BASIC</a> on <a href="https://basicdos.com/">BASIC-DOS</a>. I set it to 40 columns and turned off the function key labels.</p>
+    <p>The games run on a second copy of the machine so you can keep your place in the lesson. Reloading the page resets both machines and their floppies.</p>
+    <p>The character set is <a href="https://int10h.org/oldschool-pc-fonts/">VileR’s Bm437 Apricot 200L</a>, converted to an 8×8 bitmap under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+    <p><a href={licenses}>Credits and licenses</a> · <a href={biosSource} download="glabios-0.8.0-source.zip">GLaBIOS source</a></p>
+  </ArticleNote>
+</figure>
+
+<script>
+  import { mount } from './type-in';
+  mount(document.querySelector<HTMLElement>('#type-in')!);
+</script>
+
+<style>
+  .type-in {
+    --edge: color-mix(in srgb, var(--fg) 15%, var(--bg));
+    --soft: color-mix(in srgb, var(--fg) 4%, var(--bg));
+    --minor: color-mix(in srgb, var(--fg) 74%, var(--bg));
+    margin: 1.5rem 0;
+    scroll-margin-top: 1rem;
+  }
+  noscript img { width: 100%; height: auto; }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    align-items: start;
+    /* Leave room for the lesson heading and Type & run on short screens. */
+    max-width: max(24rem, 78svh);
+    margin-inline: auto;
+  }
+  .views {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid var(--edge);
+    min-height: 3rem;
+  }
+  .views button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.55rem;
+    flex: 1 1 auto;
+    font-weight: 580;
+    font-size: 0.95rem;
+    color: var(--minor);
+    border-radius: 0;
+    position: relative;
+    white-space: nowrap;
+  }
+  .views button[aria-pressed=true] { color: var(--fg); }
+  .views button[aria-pressed=true]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: var(--accent);
+  }
+  .views svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
+  .views [aria-pressed=true] svg { color: var(--accent); }
+  .bezel {
+    padding: 0 0.9rem;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #393b3b, #282a2b 82%);
+    border: 1px solid #191a1c;
+    box-shadow: inset 0 1px 0 #ffffff35, inset 0 -3px 0 #0003, 0 4px 10px #0001;
+    color: #f5f3ea;
+  }
+  .label, .modes, .keys, .paging, .lesson-heading, .paper-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+  .label { container-type: inline-size; min-height: 3rem; padding: 0.15rem 0; }
+  .brand, .specs { display: flex; align-items: center; gap: 0 0.7rem; line-height: 1.15; white-space: nowrap; }
+  .specs { flex-wrap: wrap; }
+  .brand i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #d2f29b; box-shadow: 0 0 6px #b9ef5480; }
+  .cpu { font-weight: 750; letter-spacing: 0.025em; }
+  .cpu span { font-size: 0.83rem; font-weight: 550; letter-spacing: normal; }
+  .language { color: #d3d5d4; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.09em; }
+  .brand a { padding-block: 0.45rem; color: #adceff; font-size: 0.84rem; font-weight: 600; }
+  .brand a span { margin-left: 0.15rem; font-size: 0.8em; }
+  .brand a:focus-visible { outline: 2px solid #ddedac; outline-offset: 2px; }
+  button {
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    color: var(--fg);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.875rem;
+    padding: 0;
+    touch-action: manipulation;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 3px;
+  }
+  button:disabled { cursor: auto; }
+  .bezel button { color: #faf9f1; }
+  .bezel button:focus-visible { outline-color: #ddedac; }
+  .modes { background: #151718; border-radius: 5px; gap: 0; padding: 2px; }
+  .modes button { min-width: 3.75rem; line-height: 1; padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.77rem; }
+  .modes [aria-pressed=true] { background: #505456; box-shadow: inset 0 1px #ffffff26; }
+  .screen {
+    background: #080909;
+    padding: 8px;
+    border-radius: 5px;
+    position: relative;
+    box-shadow: 0 1px 0 #ffffff42, 0 -1px 0 #161717;
+  }
+  .screen > svg { position: absolute; }
+  .screen:focus-within { outline: 2px solid #d6e4a6; outline-offset: 2px; }
+  .display { aspect-ratio: 4 / 3; position: relative; }
+  .display :global(iframe) { border: 0; width: 100%; height: 100%; position: absolute; inset: 0; }
+  [data-display=lcd] .screen { background: #c8d7a7; box-shadow: 0 0 0 3px #1a1b1b, inset 1px 2px 6px #1525256b; }
+  [data-display=lcd] .display { filter: url(#toshiba-lcd); }
+  [data-display=lcd] .display::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg,#fff1,transparent 1px,transparent 3px);
+    pointer-events: none;
+  }
+  .status {
+    position: absolute;
+    inset: 0;
+    padding: 0.8rem;
+    font: 0.92rem/1.5 monospace;
+  }
+  [data-display=lcd] .status { color: #1b385e; }
+  .keys { padding: 0.9rem 0 1rem; gap: 0.55rem; }
+  .keys button {
+    flex: 1;
+    border-radius: 5px;
+    background: #424546;
+    border: 1px solid #151717;
+    box-shadow: 0 2px 0 #111, inset 0 1px #ffffff2e;
+    font-weight: 600;
+    min-height: 2.45rem;
+  }
+  .keys button:last-child { flex: 2; background: #e6e5d9; color: #202425; }
+  .key-action:not(:empty)::before { content: ' · '; }
+  .keys [data-key^="Arrow"] {
+    font-size: 1.05rem;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    background: #55595a;
+  }
+  .keys .steer { order: -1; flex: 1.3; }
+  .keys:has(.drawing:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1.3fr 1.3fr repeat(3, 1fr);
+    grid-template-areas: "run stop . up ." "save ink left down right";
+  }
+  .keys [data-key="RUN"] { grid-area: run; }
+  .keys [data-key="Break"] { grid-area: stop; }
+  .keys [data-key="Enter"] { grid-area: save; }
+  .keys [data-key="Space"] { grid-area: ink; }
+  .keys [data-key="ArrowUp"] { grid-area: up; }
+  .keys [data-key="ArrowLeft"] { grid-area: left; }
+  .keys [data-key="ArrowDown"] { grid-area: down; }
+  .keys [data-key="ArrowRight"] { grid-area: right; }
+  .keys button:active, .keys button[aria-busy], .keys button[data-held] { transform: translateY(2px); box-shadow: none; }
+  .download-bot { color: var(--link); min-height: 2.2rem; }
+  .restart { font-size: inherit; color: var(--minor); min-height: 2.1rem; }
+  .restart:hover, .download-bot:hover { text-decoration: underline; }
+  .step-number {
+    font-size: 0.73rem;
+    text-transform: uppercase;
+    color: var(--accent);
+    letter-spacing: 0.09em;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .directory { border-top: 1px solid var(--rule); padding-top: 0.8rem; margin-top: 1.5rem; }
+  .games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin: 0.6rem 0 1rem; }
+  .games button {
+    font: clamp(0.78rem, 3.8cqi, 0.92rem) monospace;
+    background: var(--soft);
+    border: 1px solid var(--edge);
+    display: flex;
+    align-items: center;
+    padding: 0.45rem 0.55rem;
+    gap: clamp(0.5rem, 2.5cqi, 1rem);
+  }
+  .games button :global(svg) {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 4px;
+    border-radius: 4px;
+  }
+  .games button[aria-pressed=true] {
+    color: var(--link);
+    border-color: var(--link);
+    background: color-mix(in srgb, var(--link) 10%, transparent);
+  }
+  .robot { float: right; padding-left: 0.7rem; }
+  .guide :global(.snake) { container-type: inline-size; }
+  :global(.snake) .send, .swap { border: 1px solid var(--edge); background: var(--soft); color: var(--link); }
+  .playing { container-type: inline-size; }
+  .guide h3 { margin: 0; font-size: 1.35rem; }
+  .guide p { margin: 0.75rem 0; line-height: 1.5; font-size: 0.94rem; text-wrap: pretty; }
+  .guide .directory p, .full-sheet { font-size: 0.85rem; }
+  .guide .directory p { color: var(--minor); }
+  .full-sheet { text-align: right; }
+  .guide section:not([hidden]) + section:not([hidden]) { margin-top: 1.5rem; }
+  .type-lines {
+    background: var(--soft);
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    padding: 0.25rem;
+    container-type: inline-size;
+  }
+  .send {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    text-align: left;
+    gap: 0.25rem;
+    min-height: 2.15rem;
+    padding: 0.35rem 0.45rem;
+    line-height: 1.4;
+    font-size: clamp(0.75rem, 3.78cqi, 0.93rem);
+  }
+  .send :global(code.basic) { flex: 1; font-size: inherit; background: none; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .type-lines .send:not([data-line="RUN"]) :global(code.basic) { padding-left: 4ch; text-indent: -4ch; }
+  .send svg { flex: none; color: var(--minor); }
+  .send[aria-busy], .send:enabled:focus-visible { background: color-mix(in srgb, var(--link) 18%, transparent); }
+  .send[aria-busy] svg { color: var(--accent); }
+  .send:disabled svg { visibility: hidden; }
+  .paging { border-top: 1px solid var(--rule); padding-top: 0.85rem; margin-top: 0.5rem; }
+  .steps:has(section:first-child:not([hidden])) + .paging { border-top: 0; padding-top: 0.25rem; }
+  .paper-actions { margin-top: 0.85rem; gap: 0.65rem; }
+  .paper-actions .send { width: auto; padding: 0.4rem 0.7rem; gap: 0.6rem; }
+  .paging button, .paper-actions button, .apply, .type-run {
+    min-height: 2.6rem;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid var(--edge);
+    font-weight: 550;
+  }
+  .paging button:disabled, .apply:disabled, .type-run:disabled { opacity: 0.55; }
+  .paging .next { margin-left: auto; color: var(--link); border-color: color-mix(in srgb, var(--link) 45%, transparent); }
+  .apply, .type-run { background: var(--link); color: var(--bg); }
+  .type-run {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-width: 7.4rem;
+  }
+  .type-run::before {
+    content: "";
+    border-block: 0.42em solid transparent;
+    border-left: 0.67em solid currentColor;
+  }
+  .type-run.typing { background: var(--soft); color: var(--fg); }
+  .type-run.typing::before { border: none; width: 0.63em; height: 0.63em; background: var(--accent); }
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    margin: 1.15rem 0 0.55rem;
+    min-height: 2.1rem;
+    color: var(--minor);
+    font-size: 0.82rem;
+  }
+  [hidden] { display: none; }
+  @media (hover: hover) {
+    .send:enabled:hover, .games button:hover, .paging button:enabled:hover { background: color-mix(in srgb, var(--link) 14%, transparent); }
+    .views button:hover { background: var(--soft); color: var(--fg); }
+    .apply:enabled:hover, .type-run:enabled:hover { filter: brightness(1.1); }
+    .keys button:hover, .modes button:hover { filter: brightness(1.15); }
+  }
+  @media (pointer: coarse) {
+    .send { min-height: 2.4rem; }
+  }
+  @media (max-width: 30rem), (max-height: 36rem) {
+    .views { min-height: 2.75rem; }
+    .views button { font-size: 0.83rem; gap: 0.35rem; }
+    .views svg { width: 1rem; height: 1rem; }
+    .workspace { gap: 0.75rem; }
+    .bezel { padding: 0 0.65rem; }
+    .label { min-height: 2.65rem; }
+    .brand, .specs { column-gap: 0.45rem; }
+    .modes button { min-width: 3rem; padding-inline: 0.55rem; }
+    .keys { padding: 0.7rem 0 0.8rem; gap: 0.35rem; }
+    .screen { padding: 6px; }
+    .send { padding-inline: 0.25rem; }
+    .keys:has(.steer:not([hidden])) .key-action { display: none; }
+    .guide p { margin: 0.6rem 0; }
+    .guide h3 { font-size: 1.2rem; }
+    .paper-hint { display: none; }
+    .paper-actions button, .apply { padding-inline: 0.6rem; }
+    .type-run { padding-inline: 0.6rem; min-width: 6.7rem; min-height: 2.75rem; }
+  }
+  @media (max-width: 22rem) {
+    .views button { font-size: 0.78rem; }
+  }
+  @container (max-width: 16rem) {
+    .brand { column-gap: 0.25rem; }
+    .brand a span { display: none; }
+    .cpu { font-size: 0.9rem; }
+    .cpu span { font-size: 0.75rem; }
+    .modes button { min-width: 2.7rem; padding-inline: 0.4rem; }
+  }
+  @container (max-width: 22rem) {
+    .games button { padding-inline: 0.3rem; }
+    .games button :global(svg) { width: 2rem; height: 2rem; }
+  }
+  /* Keep the keys in view on a short phone screen even if it reports a mouse. */
+  @media (pointer: coarse) and (orientation: landscape) and (min-width: 35rem) and (max-height: 36rem),
+         (min-width: 35rem) and (max-width: 60rem) and (max-height: 30rem) {
+    .type-in { scroll-margin-top: 0.5rem; }
+    .workspace:has(.machine:not([hidden])) {
+      --spread: min(60rem, 100vw - 2rem);
+      max-width: none;
+      margin-inline: calc((100% - var(--spread)) / 2);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      gap: 0.75rem 1.2rem;
+    }
+    .machine {
+      grid-row: 1 / 3;
+      grid-column: 1;
+      position: sticky;
+      top: 0.5rem;
+      justify-self: center;
+      width: min(100%, max(18rem, 133svh - 8.5rem));
+    }
+    .machine:has(.drawing:not([hidden])) { width: min(100%, max(16rem, 133svh - 10.75rem)); }
+    .label { min-height: 2.45rem; }
+    .keys { padding: 0.55rem 0 0.7rem; }
+    .keys:has(.drawing:not([hidden])) { row-gap: 0.35rem; }
+    .keys:has(.drawing:not([hidden])) button { min-height: 1.85rem; }
+  }
+</style>

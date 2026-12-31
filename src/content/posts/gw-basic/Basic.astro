@@ -1,0 +1,59 @@
+---
+interface Props {
+  source: string;
+  inline?: boolean;
+}
+
+const { source, inline = false } = Astro.props;
+
+// Just the vocabulary used by these listings. In particular, keep the $
+// on INKEY$, recognize hex ports, and leave the reader's variables alone.
+const commands = new Set((
+  'ABS AND B BF BLOAD BSAVE CHR$ CIRCLE CLS DATA DEFINT DIM END FOR GET GOSUB ' +
+  'GOTO IF INKEY$ LINE LIST LOCATE MOD NEXT OR POINT PRINT PSET PUT RETURN RND ' +
+  'RUN SCREEN STEP THEN TO VARPTR WAIT WEND WHILE'
+).split(' '));
+
+function tokenize(line: string) {
+  // Each artwork row stays in one span so drawing can update just the ink.
+  const parts = line.split(/("[^"]*"|&H[0-9A-F]+|[A-Z][A-Z0-9]*\$?|(?<= DATA )[0-3,]+|\d+)/i).filter(Boolean);
+  return parts.map((text, index) => {
+    if (index === 0 && /^\d+$/.test(text)) return { text, kind: 'label' };
+    if (text.startsWith('"')) return { text, kind: 'string' };
+    if (commands.has(text.toUpperCase())) return { text, kind: 'command' };
+    if (/^\d,/.test(text)) return { text, kind: 'inks' };
+    if (/^\d|^&H/i.test(text)) return { text, kind: 'value' };
+    return { text, kind: '' };
+  });
+}
+---
+
+{inline ? (
+  <code class="basic">{source.trimEnd().split(/\r?\n/).map((line, i) => (
+    <Fragment>{i ? '\n' : ''}<span class="statement">{tokenize(line).map(({ text, kind }) =>
+      kind ? <span class={kind}>{text}</span> : text
+    )}</span></Fragment>
+  ))}</code>
+) : (
+  <pre class="basic-listing"><Astro.self source={source} inline /></pre>
+)}
+
+<style>
+  .basic-listing {
+    padding: 0.8rem;
+    font-size: clamp(0.7rem, 3.45vw, 0.94rem);
+    line-height: 1.65;
+    tab-size: 4;
+  }
+  .basic { color: var(--fg); font-variant-ligatures: none; }
+  .label {
+    display: inline-block;
+    min-width: 3ch;
+    text-align: right;
+    text-indent: 0;
+    color: light-dark(#535b67, #9fa5b0);
+  }
+  .command { color: light-dark(#a33121, #ff9880); font-weight: 600; }
+  .value, .inks { color: light-dark(#114886, #8cbcff); }
+  .string { color: light-dark(#146537, #9bd6a9); }
+</style>

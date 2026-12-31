@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GW-BASIC on a 286</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body, .pcjs-screen, .pcjs-canvas, .pcjs-overlay {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    body { background: black; }
+    .pcjs-canvas, .pcjs-overlay { position: absolute; inset: 0; }
+    .pcjs-canvas { image-rendering: pixelated; }
+    .pcjs-overlay {
+      opacity: 0;
+      resize: none;
+      font-size: 16px !important;
+      cursor: text;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body>
+  <div id="pc" class="machine pcx86">
+    <div id="pc.machine" class="pcjs-machine pcx86-machine pcx86-component">
+      <div class="pcx86-computer-object" data-value="{id:'pc.computer',name:'286',autoPower:true,diagnostics:0,busWidth:24,state:'ready.json'}"></div>
+      <div>
+        <div class="pcx86-control" hidden>
+          <button class="pcx86-binding" data-value="{type:'button',binding:'run'}" id="cpu"></button>
+        </div>
+        <div class="pcx86-cpu-object" data-value="{id:'pc.cpu',model:80286,cycles:6000000,autoStart:true}"></div>
+      </div>
+      <div class="pcx86-ram-object" data-value="{id:'pc.ram',addr:0,size:0xa0000,test:false}"></div>
+      <div class="pcx86-rom-object" data-value="{id:'pc.rom',addr:0xfe000,size:0x2000,alias:0xffe000,file:'bios.json'}"></div>
+      <div class="pcx86-video-object pcjs-screen" data-value="{id:'pc.video',model:'cga',screenWidth:640,screenHeight:400,screenColor:'black',fontROM:'font.json',charCols:80,charRows:25,smoothing:false,flicker:0}">
+        <canvas class="pcjs-canvas" width="640" height="400" aria-hidden="true"></canvas>
+        <textarea disabled class="pcjs-overlay" aria-label="GW-BASIC keyboard" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+      </div>
+      <div class="pcx86-fdc-object" data-value="{id:'pc.fdc',autoMount:{A:{name:'BASIC-DOS',path:'jump.img'}}}"></div>
+      <div class="pcx86-keyboard-object" data-value="{id:'pc.keyboard',model:'us83'}"></div>
+      <div class="pcx86-chipset-object" data-value="{id:'pc.chipset',model:'5160',sw1:'01001011',sound:false,floppies:[360],monitor:'color'}"></div>
+    </div>
+  </div>
+  <script>
+    const data = /* MACHINE */ null;
+    window.resources = {
+      parms: '{"diagnostics":0}',
+      'ready.json': JSON.stringify(data.state),
+      'bios.json': JSON.stringify(data.bios),
+      'font.json': JSON.stringify(data.font),
+      'jump.img': Uint8Array.from(atob(data.disk), c => c.charCodeAt(0)).buffer
+    };
+  </script>
+  <script src="pcx86.js"></script>
+  <script>embedPCx86('pc');</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+---
+interface Props {
+  rows: string[];
+}
+
+const { rows } = Astro.props;
+const colors = ['#00aaaa', '#aa00aa', '#aaaaaa'];
+// A path per ink keeps the preview aligned with the actual .PIC on disk.
+const layers = colors.map((color, index) => {
+  const shape = rows.flatMap((row, y) => Array.from(row, (pixel, x) =>
+    Number(pixel) === index + 1 ? `M${x} ${y}h1v1h-1Z` : ''
+  )).join('');
+  return { color, shape };
+});
+---
+
+<svg width="64" height="64" viewBox={`0 0 ${rows[0].length} ${rows.length}`} shape-rendering="crispEdges" aria-hidden="true">
+  {layers.map(({ color, shape }) => <path fill={color} d={shape} />)}
+</svg>
+
+<style>
+  svg { display: block; padding: 8px; border-radius: 6px; background: #080909; }
+</style>

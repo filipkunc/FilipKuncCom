@@ -1,0 +1,26 @@
+---
+interface Props {
+  symbol: string;
+}
+
+const arrows: Record<string, { label: string; angle: number }> = {
+  '←': { label: 'Left arrow', angle: 180 },
+  '↑': { label: 'Up arrow', angle: -90 },
+  '↓': { label: 'Down arrow', angle: 90 },
+  '→': { label: 'Right arrow', angle: 0 },
+};
+const { symbol } = Astro.props;
+const { label, angle } = arrows[symbol];
+---
+
+<!-- Keep the character for copying, but center the same shape on every key. -->
+<span role="img" aria-label={label}>{symbol}</span>
+<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 8h12m-5-5 5 5-5 5" transform={`rotate(${angle} 8 8)`} />
+</svg>
+
+<style>
+  span { position: absolute; clip-path: inset(50%); }
+  svg { display: block; width: 1.1em; height: 1.1em; margin: auto; pointer-events: none; }
+</style>

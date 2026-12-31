@@ -1,0 +1,36 @@
+---
+import { Image } from 'astro:assets';
+
+interface Props {
+  src: ImageMetadata;
+  alt: string;
+  caption: string;
+  priority?: boolean;
+}
+
+const { src, alt, caption, priority = false } = Astro.props;
+---
+
+<figure class="memory">
+  <Image src={src} alt={alt} priority={priority} format="webp" quality={85}
+    widths={[400, 640, 800, 1200, 1440, src.width]}
+    sizes="(min-width: 900px) 44rem, min(100vw - 1.5rem, 40rem)" />
+  <figcaption>{caption} <span>AI illustration</span></figcaption>
+</figure>
+
+<style>
+  :global(h1):has(~ .memory) { text-wrap: balance; }
+  figure { margin: 1.5rem auto; }
+  figure img { width: 100%; margin: 0; }
+  figcaption {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-top: 0.45rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  figcaption span { font-size: 0.78rem; }
+</style>
