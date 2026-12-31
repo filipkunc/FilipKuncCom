@@ -579,7 +579,8 @@ const steps = [
     .views button { font-size: 0.78rem; }
   }
   @container (max-width: 16rem) {
-    .brand { column-gap: 0.35rem; }
+    .brand { column-gap: 0.25rem; }
+    .brand a span { display: none; }
     .cpu { font-size: 0.9rem; }
     .cpu span { font-size: 0.75rem; }
     .modes button { min-width: 2.7rem; padding-inline: 0.4rem; }
@@ -588,8 +589,9 @@ const steps = [
     .games button { padding-inline: 0.3rem; }
     .games button :global(svg) { width: 2rem; height: 2rem; }
   }
-  /* On a phone turned sideways the keyboard needs the full screen height. */
-  @media (pointer: coarse) and (orientation: landscape) and (min-width: 35rem) and (max-height: 36rem) {
+  /* Keep the keys in view on a short phone screen even if it reports a mouse. */
+  @media (pointer: coarse) and (orientation: landscape) and (min-width: 35rem) and (max-height: 36rem),
+         (min-width: 35rem) and (max-width: 60rem) and (max-height: 30rem) {
     .type-in { scroll-margin-top: 0.5rem; }
     .workspace:has(.machine:not([hidden])) {
       --spread: min(60rem, 100vw - 2rem);

@@ -21,6 +21,11 @@ for right, 72 for up or 80 for down. For LASER, the page shortens the
 initial key repeat delay and sends ordinary arrow presses while held.
 The game's movement, deceleration and hit detection all run in BASIC.
 
+CLIMB uses `DEFINT A-Z` like LASER. With the default floating-point
+variables, CLIMB occasionally missed a turn in PCjs. With integers,
+the 286 picked up every turn in repeated tests and still took about
+40 ms per step.
+
 The hand-drawn rows in `sprites.mjs` use dots for black and digits for the
 other three CGA colors. They drive both the previews and the DATA lines
 in `PAPER.BAS` and `MAKE.BAS`. Use `/posts/gw-basic#graph-paper` to draw

@@ -387,11 +387,21 @@ test.describe('phone', () => {
     await page.goto(post + '?play=draw#type-in');
     const desk = page.locator('#type-in');
     await expect(desk.locator('[data-about=DRAW]')).toBeVisible();
+    // The guide appears before PCjs finishes loading the editor and focusing its screen.
+    await waitForInk(page, 3, 80, 20);
     for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
       await page.setViewportSize({ width, height });
       await desk.evaluate(el => el.scrollIntoView({ block: 'start' }));
       const label = desk.locator('.machine .label');
       expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      // The runner's system font is wider than some local fonts.
+      const wide = await label.evaluate(el => {
+        el.style.fontFamily = 'monospace';
+        const fits = el.scrollWidth <= el.clientWidth;
+        el.style.removeProperty('font-family');
+        return fits;
+      });
+      expect(wide).toBe(true);
       await expect(desk.locator('[data-key=Enter]')).toBeInViewport({ ratio: 1 });
       await expect(desk.locator('[data-key=Space]')).toBeInViewport({ ratio: 1 });
       await desk.locator('.directory').scrollIntoViewIfNeeded();
