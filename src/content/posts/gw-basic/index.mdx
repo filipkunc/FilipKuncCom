@@ -1,0 +1,163 @@
+---
+title: "Could I have made a game in GW-BASIC?"
+description: "My uncle had Commander Keen. My father had a slow Toshiba and GW-BASIC. Type a 22-line game on a live 286, then draw your own sprite."
+pubDate: 2026-12-31T14:42:12Z
+authorship: with-codex
+tags: ["gw-basic", "dos", "pcjs"]
+og:
+  kind: screenshot
+  src: jump.png
+  alt: "A trail of blue smileys jumping over a brick on a green LCD."
+---
+
+import Basic from './Basic.astro';
+import TypeIn from './TypeIn.astro';
+import GraphPaper from './GraphPaper.astro';
+import Floppy from './Floppy.astro';
+import Illustration from './Illustration.astro';
+import toshiba from './toshiba.png';
+import paper from './graph-paper.png';
+import jump from './jump.bas?raw';
+
+When I was seven or eight, I played Commander Keen and Duke Nukem on my uncle’s PC. I think he already had a 386. I wanted to make a game like that.
+
+My father had GW-BASIC on a very slow Toshiba laptop. I can’t remember the model. I remember blue letters on a green LCD, 3½-inch floppies and no hard drive.
+
+<Illustration src={toshiba} priority
+  alt="A beige Toshiba laptop on a wooden desk. A short row of tiny blue Xs with a smiling head chases an O across the wide green LCD."
+  caption="Snake, as I remember it." />
+
+He’d written his own version of Snake. The head was a little smiling face, the body a row of Xs. I think the mushroom you had to eat was an O.
+
+He told me I’d need C or assembly to make a game run as fast as Commander Keen. But could I get **one little guy to jump over one brick** with what we had?
+
+## Type it in
+
+I borrowed the head of my father’s snake. The trail of faces below shows one jump. I left the picture on the 286 and erased the program. Let’s type it back in.
+
+<TypeIn />
+
+## Čtverečkovaný papír
+
+The smiley came with the PC. For his own little animations, my father started with graph paper. In Czech we call it *čtverečkovaný papír*.
+
+He’d draw a picture and work out the numbers for his program. One number per square, one `DATA` line per row.
+
+<Illustration src={paper}
+  alt="A robot drawn on graph paper with rows and columns numbered 1 to 8. Beside its antenna is the handwritten line 210 DATA 0,0,0,2,0,0,0,0."
+  caption="The first row becomes line 210." />
+
+Look at the top row of my robot. Three empty squares, one pink square and four more empty ones. The `2` in column 4 is the tip of his antenna.
+
+Give him a second antenna in column 6. Color the top square pink (`2`) and the one below it gray (`3`). Watch what happens to lines 210 and 220.
+
+<GraphPaper />
+
+To try it by hand, start with the 22-line game. Replace line 30 with these six lines and add the eight `DATA` lines at the end.
+
+<Basic source={`30 FOR ROW=0 TO 7
+31 FOR COL=0 TO 7
+32 READ INK
+33 PSET (COL,ROW),INK
+34 NEXT COL
+35 NEXT ROW`} />
+
+`READ` takes the next number from the `DATA` lines. `PSET` colors one pixel. The loops count from zero, so the fourth square in the first row is pixel `(3,0)`.
+
+After eight squares we move down a row. By the time we reach `GET` on line 50, there’s a little robot where the smiley used to be. He already knows how to jump.
+
+## Why draw him twice?
+
+Here are the two `PUT` lines in `JUMP.BAS`.
+
+<Basic source={jump.split(/\r?\n/).filter(line => line.includes(' PUT ')).join('\n')} />
+
+Line 100 draws the little guy. BASIC checks for the brick and waits a moment. By line 140, neither `WALK` nor `HOP` has changed. Why put him in exactly the same spot again?
+
+<a href="?play=jump#type-in" data-play="JUMP">Run a copy of the game</a> and let him hit the brick. At `Ok`, type `140` by itself and press <kbd>Enter</kbd>. That deletes the line. Type `RUN` again and press <kbd class="spacebar">Space</kbd> just before the brick.
+
+Now he leaves a trail. That’s how I drew the arc of smileys you saw at the start. I also changed `STEP 2` to `STEP 8` on line 90 so you could see each face.
+
+Type line 140 back in and run the game again. The trail is gone.
+
+By default, `PUT` uses an operation called [XOR](https://gw-basic.netlify.app/files/tuts/gw-man/putg.html). The first `PUT` flips some bits in video memory. The second flips those same bits back. Whatever was behind him reappears.
+
+On my little four-color CGA screen, I draw the floor and the brick just once. To make him walk, I erase an 8×8 square and draw his face again two pixels to the right.
+
+For a moment between those two operations, he’s gone. Try running the game without line 135 and watch for the flicker. Type `135 WAIT &H3DA,8` to put the line back. That tells BASIC to wait for the CGA card’s [vertical retrace](https://www.xtof.info/Timing-on-PC-familly-under-DOS.html) before erasing him.
+
+## One more brick
+
+Type `LIST`.
+
+By the time I get to fifty lines of GW-BASIC, I’m usually scrolling back and forth trying to remember whether `H` means height or hero.
+
+All 22 lines of the original game fit on the screen. `HERO` is the picture. `WALK` tells me how far he’s gone, `HOP` how high he is and `LIFT` how far up or down he’ll move next.
+
+See the gap between lines 80 and 90? Type this in and run the game again.
+
+<Basic source="85 LINE (248,124)-(255,147),2,BF" />
+
+I like that I don’t have to tell the little guy about the second brick. He already knows what color to look for.
+
+## What T602 and Commander Keen had in common
+
+Whenever I see one of those memes comparing the system requirements of Windows and Linux, I want to add my father’s Toshiba running T602.
+
+I loved writing in [Text602](https://cs.wikipedia.org/wiki/Text602) as a kid. This Czechoslovak word processor ran beautifully on that slow laptop. To me, it was state of the art.
+
+Take *čtverečkovaný papír*. Two little hooks (*háčky*) over the č’s and two acute accents (*čárky*) over the ý and í. In T602 I could just type it. The program got Czech exactly right. Coming from the bare MS-DOS prompt, I felt at home.
+
+T602 ran in graphics mode, so it could draw its own letters. I particularly like [Pavel Tišnovský’s description of how it scrolled](https://www.root.cz/clanky/historie-vyvoje-textovych-editoru-textove-procesory-s-grafickym-uzivatelskym-rozhranim/#k10). If you held down <kbd>Page Down</kbd> and the PC couldn’t keep up, T602 would redraw just the top and bottom of the screen. That was enough to see where you were in the document.
+
+I thought of my father when I read Fabien Sanglard’s [explanation of how Commander Keen scrolls](https://fabiensanglard.net/ega/). The first three games use the EGA card to scroll the background. As the sprites move, the games keep track of which tiles need redrawing. What I love about both Keen and T602 is how much of the screen they could leave alone.
+
+## Was it too slow?
+
+T602 could run on an XT. How would our little game do on a machine that slow? I tried a 4.77 MHz 8088 in PCjs. It took the little guy about 19 seconds to cross the screen.
+
+Then I looked at line 120. Every two pixels, I was asking a very slow computer to count to 80.
+
+I changed just that line.
+
+<Basic source="120 FOR PAUSE=1 TO 10" />
+
+He made it across in about six seconds, roughly the same time as on the 6 MHz 286 above with the original pause. He did flicker more on the 8088.
+
+## How do you get a picture onto a floppy?
+
+With graph paper and `DATA`, the picture is part of the program. But what if I want the same robot in two games?
+
+In the March 1986 issue of [COMPUTE!](https://www.atarimagazines.com/compute/issue70/051_4_Saving_IBM_PC_Screens.php), a reader writing a paint program in BASIC asked how to keep a drawing after turning off the PC.
+
+We’ve already done most of the work. Remember how we picked up the face with `GET`? We can pick up anything we draw. Try <a href="?play=draw#type-in" data-play="DRAW">changing the robot’s antenna</a> with <kbd class="spacebar">Space</kbd>. Press <kbd>Enter</kbd> and watch him walk.
+
+The big grid is there so you can see what you’re doing. Change a square and `PSET` changes one pixel on the tiny robot next to it. That’s the picture the game uses.
+
+Here’s what happens when you press <kbd>Enter</kbd>.
+
+<Basic source={`310 GET (240,72)-(247,79),HERO
+315 BSAVE"BOT.PIC",VARPTR(HERO(0)),20
+320 RUN"CLIMB"`} />
+
+`GET` copies the robot into `HERO`. `VARPTR` tells `BSAVE` where to find him in memory. The `20` tells it how many bytes to save.
+
+Why 20? With four colors, each pixel takes two bits. That’s 16 bytes for 64 pixels. [GET uses four more](https://gw-basic.netlify.app/files/tuts/gw-man/getg) for the width and height.
+
+I called the file `BOT.PIC`. Line 320 starts `CLIMB.BAS`, which makes room for the robot with `DIM HERO(10)` and reads him back from the floppy.
+
+<Basic source={`40 BLOAD"BOT.PIC",VARPTR(HERO(0))`} />
+
+Once he’s in memory, the game can `PUT` him on the screen as often as it likes.
+
+I was curious how they did it in [Keen Dreams](https://forgottenbytes.net/books/White_Papers_Keen.pdf#page=67). Adrian Carmack drew the artwork in Deluxe Paint II. A tool called IGRAB packed the pictures into an archive for the game.
+
+## Two more games
+
+The first game I got working with C++ and DirectDraw was a shooter. I tried a platformer later. I put a tiny version of each on this floppy, along with the drawing program. Each one is 39 lines of GW-BASIC.
+
+<Floppy />
+
+When I was sixteen, my brother and I made [Space Warrior](/posts/old-stuff#space-warrior). He drew the graphics and I wrote the code. I still remember how happy I was the first time I got a sprite moving with DirectDraw.
+
+I think I could have had that moment eight years earlier.

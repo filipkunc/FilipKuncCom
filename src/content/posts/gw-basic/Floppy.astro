@@ -1,0 +1,106 @@
+---
+import ArticleNote from '../../../components/ArticleNote.astro';
+import climb from './climb.bas?raw';
+import laser from './laser.bas?raw';
+import draw from './draw.bas?raw';
+import botFile from './bot.pic?url';
+import jetFile from './jet.pic?url';
+import bugFile from './bug.pic?url';
+import { bot, jet, makePicture } from './sprites.mjs';
+import Sprite from './Sprite.astro';
+import Basic from './Basic.astro';
+import KeyHints from './KeyHints.astro';
+
+const make = makePicture('BOT', bot);
+const download = (text: string) => 'data:text/plain;charset=us-ascii,' +
+  encodeURIComponent(text.trimEnd().replace(/\r?\n/g, '\r\n') + '\r\n');
+const games = [
+  {
+    name: 'DRAW',
+    source: draw,
+    art: bot,
+    files: [['BOT.PIC', botFile]],
+    description: 'Move the frame with ← ↑ ↓ →. Space changes the color. Enter saves the picture and starts CLIMB.',
+  },
+  {
+    name: 'LASER',
+    source: laser,
+    art: jet,
+    files: [['JET.PIC', jetFile], ['BUG.PIC', bugFile]],
+    description: 'Steer the jet with ← and →. Fire with Space. One hit is enough.',
+  },
+  {
+    name: 'CLIMB',
+    source: climb,
+    art: bot,
+    files: [['BOT.PIC', botFile]],
+    description: 'Turn with ← or →. Jump with Space. Reach the top platform.',
+  },
+];
+---
+
+<div id="floppy">
+  {games.map(({ name, source, art, files, description }) => {
+    const lines = source.trimEnd().split(/\r?\n/);
+    return (
+      <div class="game">
+        <div class="cover">
+          <Sprite rows={art} />
+          <div class="info">
+            <h3>{name}.BAS</h3>
+            <p><KeyHints text={description} /></p>
+          </div>
+          <a class="play" href={`?play=${name.toLowerCase()}#type-in`} data-play={name} aria-label={`Run ${name}.BAS on the 286`}>{name === 'DRAW' ? 'Draw' : 'Play'}</a>
+        </div>
+        <ArticleNote compact label="Code">
+          <span slot="summary">{lines.length} lines and {files.length === 1 ? 'one picture' : 'two pictures'}</span>
+          {name === 'DRAW'
+            ? <p>Save all three files together. <kbd>Enter</kbd> replaces BOT.PIC with your drawing.</p>
+            : <p>Save the program and its pictures in the same directory to play on your own PC.</p>}
+          <div class="downloads">
+            <a href={download(source)} download={`${name}.BAS`}>{name}.BAS</a>
+            {name === 'DRAW' && <a href={download(climb)} download="CLIMB.BAS">CLIMB.BAS</a>}
+            {files.map(([filename, url]) => (
+              <a href={url} download={filename}>{filename}</a>
+            ))}
+          </div>
+          <Basic source={source} />
+        </ArticleNote>
+        {name === 'DRAW' && (
+          <ArticleNote compact label="Code">
+            <span slot="summary">Draw the robot with DATA</span>
+            <p>Each DATA line is one row of eight pixels. Zero is black, 1 is cyan, 2 is magenta and 3 is light gray. Try changing one digit. Running this program replaces BOT.PIC.</p>
+            <div class="downloads"><a href={download(make)} download="MAKE.BAS">MAKE.BAS</a></div>
+            <Basic source={make} />
+          </ArticleNote>
+        )}
+      </div>
+    );
+  })}
+</div>
+
+<style>
+  #floppy { margin: 1.5rem 0; border-top: 1px solid var(--rule); }
+  .game { border-bottom: 1px solid var(--rule); padding: 1rem 0; }
+  .cover { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.65rem; }
+  .cover > :global(svg) { flex: none; }
+  .info { flex: 1; }
+  h3 { margin: 0; font: bold 1.05rem monospace; }
+  p { margin: 0.3rem 0; line-height: 1.5; font-size: 0.95rem; }
+  .play {
+    padding: 0.55rem 1rem;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--link) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--link) 40%, transparent);
+    font-weight: 600;
+  }
+  .play:hover { background: color-mix(in srgb, var(--link) 17%, transparent); }
+  .downloads { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; font: 0.9rem monospace; }
+  @media (max-width: 32rem) {
+    .cover { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem 0.7rem; }
+    .cover > :global(svg) { width: 2.75rem; height: 2.75rem; padding: 5px; }
+    .info { display: contents; }
+    .info p { grid-column: 1 / -1; margin: 0; }
+    .play { grid-row: 1; grid-column: 3; padding-inline: 0.75rem; }
+  }
+</style>

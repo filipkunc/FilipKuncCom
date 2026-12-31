@@ -1,0 +1,221 @@
+---
+import ArticleNote from '../../../components/ArticleNote.astro';
+import source from './jump.bas?raw';
+import Basic from './Basic.astro';
+import { bot, paperData, paperProgram } from './sprites.mjs';
+
+const program = paperProgram(source, bot);
+const file = 'data:text/plain;charset=us-ascii,' + encodeURIComponent(program.replaceAll('\n', '\r\n') + '\r\n');
+const colors = ['Erase', 'Cyan', 'Magenta', 'Gray'];
+---
+
+<figure id="graph-paper" aria-label="Draw an eight by eight GW-BASIC sprite">
+  <div class="graph-pad">
+    <div class="supplies">
+      <div role="group" aria-label="Choose a color">
+        {colors.map((color, i) => (
+          <button type="button" class="pencil" data-ink={i} aria-pressed={i === 2 ? 'true' : 'false'}
+            title={color} aria-label={`${i} — ${color}`} disabled>
+            <span>{i}</span>{i === 0 && <span class="erase">Erase</span>}
+          </button>
+        ))}
+      </div>
+      <div>
+        <button class="clear" type="button" disabled>Clear</button>
+        <button class="reset" type="button" disabled>Reset</button>
+      </div>
+    </div>
+    <div class="sheet">
+      <div class="squares" role="group" aria-label="One pixel per square. Use arrow keys to move and Space to paint.">
+        {bot.map((row, y) => Array.from(row, (pixel, x) => (
+          <button type="button" class="square" data-ink={Number(pixel) || 0}
+            data-column={y === 0 ? x + 1 : undefined} data-row={x === 0 ? y + 1 : undefined}
+            aria-label={`Row ${y + 1}, column ${x + 1}, ${Number(pixel) || 0}`}
+            tabindex={x === 0 && y === 0 ? 0 : -1} disabled>{pixel === '.' ? '' : pixel}</button>
+        )))}
+      </div>
+      <div class="rows">{paperData(bot).map(line => <Basic source={line} inline />)}</div>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="button" class="play-paper" disabled>Run my drawing on the 286</button>
+    <a class="save-paper" download="PAPER.BAS" href={file}>Download PAPER.BAS</a>
+  </div>
+  <ArticleNote compact label="Code">
+    <span slot="summary">PAPER.BAS · All {program.split('\n').length} lines</span>
+    <Basic source={program} />
+  </ArticleNote>
+</figure>
+
+<style>
+  figure, .graph-pad {
+    --edge: color-mix(in srgb, var(--fg) 17%, var(--bg));
+    --soft: color-mix(in srgb, var(--link) 9%, transparent);
+    container-type: inline-size;
+  }
+  figure {
+    margin: 1.4rem 0;
+    scroll-margin-top: 1rem;
+  }
+  .supplies, .actions, .supplies div { display: flex; align-items: center; gap: 0.4rem; }
+  .supplies, .actions { justify-content: space-between; flex-wrap: wrap; }
+  .supplies { margin-bottom: 0.8rem; }
+  button {
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.9rem;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled { cursor: auto; }
+  button:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+  [data-ink="0"] { --ink: #fffef7; --label: #30323b; }
+  [data-ink="1"] { --ink: #38c8ce; --label: #05383b; }
+  [data-ink="2"] { --ink: #a92386; --label: #fff; }
+  [data-ink="3"] { --ink: #969599; --label: #181923; }
+  .pencil {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    padding: 5px;
+  }
+  .pencil:first-child { padding-right: 0.6rem; }
+  .pencil span:first-child {
+    display: grid;
+    place-items: center;
+    font: 600 0.92rem monospace;
+    width: 1.85rem;
+    height: 1.85rem;
+    background: var(--ink);
+    color: var(--label);
+    border: 1px solid #2222;
+    border-radius: 3px;
+  }
+  .pencil[aria-pressed=true] { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+  .reset, .clear { color: var(--link); min-height: 2.5rem; padding: 0 0.3rem; }
+  .reset:hover, .clear:hover { text-decoration: underline; }
+  .sheet {
+    --gutter: clamp(1.35rem, 4.4cqi, 2rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1.05fr;
+    column-gap: 3.4%;
+    padding: var(--gutter) 3.2% 3.2% var(--gutter);
+    border: 1px solid #aeb8bf;
+    border-radius: 5px;
+    background-color: #fffef7;
+    background-image: linear-gradient(90deg, transparent 49.5%, #e79898 49.5%, #e79898 calc(49.5% + 1px), transparent calc(49.5% + 1px));
+    box-shadow: 0 2px 3px #0001;
+  }
+  .squares {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    aspect-ratio: 1;
+    border-top: 1px solid #92b3cc;
+    border-left: 1px solid #92b3cc;
+  }
+  .square {
+    position: relative;
+    border-bottom: 1px solid #92b3cc;
+    border-right: 1px solid #92b3cc;
+    background: var(--ink);
+    color: var(--label);
+    font: bold clamp(0.85rem, 2.8cqi, 1.14rem) monospace;
+    user-select: none;
+  }
+  /* Match the handwritten numbers along the top and left of the drawing. */
+  .square[data-column]::before, .square[data-row]::after {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    color: #36547a;
+    font: 600 clamp(0.78rem, 2.4cqi, 1rem) monospace;
+    pointer-events: none;
+  }
+  .square[data-column]::before {
+    content: attr(data-column);
+    inset: auto 0 100%;
+    height: var(--gutter);
+  }
+  .square[data-row]::after {
+    content: attr(data-row);
+    inset: 0 100% 0 auto;
+    width: var(--gutter);
+  }
+  .square:focus-visible, .square:enabled:hover {
+    outline: 2px solid #142b59;
+    outline-offset: -3px;
+  }
+  .rows { display: grid; grid-template-rows: repeat(8, 1fr); min-width: 0; }
+  .rows :global(code.basic) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: pre;
+    color: #23375c;
+    color-scheme: light;
+    background: none;
+    border-bottom: 1px solid #d5e0e9;
+    border-radius: 0;
+    padding: 0;
+    font-size: clamp(0.84rem, 3cqi, 1.2rem);
+    line-height: 1;
+  }
+  /* The 24-character line has nine characters before its first digit. */
+  .rows :global(code.active) {
+    background: linear-gradient(#ffc153, #ffc153) calc(50% - 2.5ch + var(--column) * 2ch) center / 1.15ch 1.23em no-repeat, #ffe793a8;
+  }
+  .actions { margin: 0.9rem 0; font-size: 0.9rem; }
+  .play-paper {
+    padding: 0.6rem 1rem;
+    color: var(--link);
+    border: 1px solid color-mix(in srgb, var(--link) 40%, transparent);
+    border-radius: 6px;
+    background: var(--soft);
+    font-weight: 600;
+  }
+  .play-paper:disabled { opacity: 0.5; }
+  .play-paper:enabled:hover { background: color-mix(in srgb, var(--link) 15%, transparent); }
+  /* Keep the DATA lines beside their rows in the 286 tab on small screens. */
+  @container (max-width: 34rem) {
+    .compact .rows :global(code.basic) { font-size: 3cqi; }
+    .compact .square { font-size: 0.78rem; }
+    .compact .supplies { margin-bottom: 0.55rem; }
+    .compact .pencil span:first-child { width: 1.65rem; height: 1.65rem; }
+    .pencil { padding: 3px; font-size: 0.82rem; }
+    .pencil:first-child { padding-right: 0.4rem; }
+    .supplies div { gap: 0.28rem; }
+    .reset, .clear { font-size: 0.82rem; }
+    .actions { justify-content: center; gap: 0.85rem; }
+    .play-paper { width: 100%; }
+    .graph-pad:not(.compact) .sheet { grid-template-columns: 1fr; padding-inline: var(--gutter); gap: 0.55rem; background-image: none; }
+    .graph-pad:not(.compact) .squares { max-width: 18rem; width: 100%; margin-inline: auto; }
+    .graph-pad:not(.compact) .rows :global(code.basic) { padding-block: 0.25rem; font-size: clamp(0.85rem, 5cqi, 1.04rem); }
+  }
+  @container (max-width: 24.99rem) {
+    .graph-pad.compact {
+      display: grid;
+      grid-template-columns: 3.8rem minmax(0, 1fr);
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .compact .supplies, .compact .supplies div { flex-direction: column; gap: 0.35rem; }
+    .compact .supplies { margin: 0; }
+    .compact .pencil:first-child { padding-right: 3px; }
+    .compact .pencil .erase { display: none; }
+    .compact .clear, .compact .reset { min-height: 2rem; }
+    .compact .sheet { grid-template-columns: 1fr; padding-inline: 2.75%; gap: 0.5rem; background-image: none; }
+    .compact .squares { width: min(100% - 2 * var(--gutter), 13rem); margin-inline: auto; }
+    .compact .rows { grid-template-rows: 1fr; }
+    .compact .rows :global(code.basic) { padding-block: 0.35rem; font-size: min(4.6cqi, 1rem); }
+    .compact .rows :global(code:not(.active)) { display: none; }
+  }
+  @container (max-width: 21rem) {
+    .pencil:first-child { padding-right: 3px; }
+    .pencil .erase { display: none; }
+  }
+</style>
