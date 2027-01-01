@@ -71,6 +71,23 @@ export interface Region {
   endLine: number;
 }
 
+// Keep the original line range for the source link, even when a listing
+// joins several regions and leaves the intervening code out of the article.
+export function readExcerpt(source: string, region?: string | readonly string[]): Region {
+  const file = readSource(source);
+  if (region === undefined) {
+    return { code: file, startLine: 1, endLine: file.replace(/\n$/, '').split('\n').length };
+  }
+  const names = typeof region === 'string' ? [region] : region;
+  if (!names.length) throw new Error(`No regions specified for ${source}`);
+  const parts = names.map(name => locateRegion(file, name));
+  return {
+    code: parts.map(p => p.code).join('\n\n'),
+    startLine: Math.min(...parts.map(p => p.startLine)),
+    endLine: Math.max(...parts.map(p => p.endLine)),
+  };
+}
+
 // Locate the named region: its de-indented body plus the line range it spans in
 // the original file. Markers are removed and nested regions' markers stripped
 // (their content kept). Throws if the region is missing or unclosed, so a

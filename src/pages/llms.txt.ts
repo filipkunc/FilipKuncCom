@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { projects } from '../lib/projects';
 
 export const prerender = true;
 
@@ -28,7 +29,9 @@ export const GET: APIRoute = async ({ site }) => {
   out.push('');
   out.push('## Projects');
   out.push('');
-  out.push(`- [MeshMaker](${base}/meshmaker): WebGL2 + WASM port of a desktop 3D mesh editor.`);
+  for (const { name, href, description } of projects) {
+    out.push(`- [${name}](${base}${href}): ${description}`);
+  }
   out.push('');
 
   return new Response(out.join('\n'), {

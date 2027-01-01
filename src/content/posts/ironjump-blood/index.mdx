@@ -10,7 +10,7 @@ og:
   alt: "Level 18 at ticks 0 and 60. The ball pushes the lower crate to the wall and the upper one lands behind it."
 ---
 
-import ArticleNote from '../../../components/ArticleNote.astro';
+import Note from '../../../components/ArticleNote.astro';
 import { bloodFile, port } from './repository';
 import Game from './Game.astro';
 import CollisionCode from './CollisionCode.astro';
@@ -56,7 +56,7 @@ Select **Rust · split** above. With [`split_at_mut`](https://doc.rust-lang.org/
 
 In **C++** I can write the loop almost exactly as I did in Objective-C. **Blood** is quite happy to let me change every crate in the vector. As soon as I ask the same vector where the other crate is, I get an error.
 
-<ArticleNote>
+<Note>
 <span slot="summary">What about calling <code>push_back</code> inside the loop?</span>
 
 This is the example I usually think of when talking about modifying a vector while iterating over it.
@@ -68,7 +68,7 @@ Here I could easily collect the new crates in a second vector and append them af
 
 In IronJump I already have both crates when I load the level. The size of the vector never changes.
 
-</ArticleNote>
+</Note>
 
 ## I could just copy the vector
 
@@ -99,8 +99,7 @@ I quite like `resolve(mut next, bodies[j].rect)`. I can see which of the two obj
 
 Of course I had to try the same thing in Rust. Have a look at **Rust · copy**. I moved `mut` to the left of `me`, removed the `&` and added one assignment at the end. It compiles.
 
-<ArticleNote>
-<span slot="summary">Does Blood allocate anything when I copy a crate?</span>
+<Note summary="Does Blood allocate anything when I copy a crate?">
 
 I put [`@budget(max_heap_allocs: 0)`](https://github.com/anomalyco/blood/blob/v0.0.28/docs/blood-defaults.md#budgets) above `update_crates`. The native tests passed.
 When I put it above `snapshot_step`, the native test stopped with `heap_budget_exceeded` on the vector copy. To my surprise the same test passed with `--engine vm` in 0.0.28.
@@ -108,7 +107,7 @@ When I put it above `snapshot_step`, the native test stopped with `heap_budget_e
 I also tried removing `Copy` from `Body`. Blood complained about `let next = bodies[i]`. I could make it compile again by explicitly calling `bodies[i].clone()`.
 You can <a href={bloodFile('test/borrow.sh')}>run the compiler examples</a> with the same version I used. Blood is still in [pre-alpha](https://github.com/anomalyco/blood/blob/v0.0.28/README.md) and I expect quite a few things will change.
 
-</ArticleNote>
+</Note>
 
 ## Would I even notice this in the game?
 
@@ -155,8 +154,7 @@ Blood then tried smaller numbers to see if it could still break my game.
 Even starting at rest I get a gap of 0.22 pixels just from gravity.
 Apparently in 2010 I thought [`deceleration`](https://github.com/filipkunc/IronJump/blob/04302c6a0a22735b14fead000e2eecd44cce8b84/SharedClasses/FPPlayer.m#L23-L24) was a good name for it.
 
-<ArticleNote>
-<span slot="summary">How I got the three stacks above</span>
+<Note summary="How I got the three stacks above">
 
 Open the last test in <a href={bloodFile('src/experiment.blood')}><code>src/experiment.blood</code></a> and replace `update_crates` with `snapshot_step`.
 From <a href={port + '#follow-one-collision'}>IronJump/Blood</a> I ran seed 0 three times with different limits on [shrinking](https://github.com/anomalyco/blood/blob/v0.0.28/docs/guide/testing.md#blood-test-flags). I used Blood 0.0.28.
@@ -167,7 +165,7 @@ blood test -k 'a falling stack' --seed 0 --shrink-probes 4
 blood test -k 'a falling stack' --seed 0
 ```
 
-</ArticleNote>
+</Note>
 
 I was quite happy with my new test until I put `update_crates` back and commented out <a href={bloodFile('src/collision.blood', 98)}><code>bodies[i] = next</code></a>.
 

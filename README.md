@@ -25,6 +25,53 @@ Set `authorship` in each post's frontmatter to `filip`, `with-codex` or `with-cl
 This describes how the article was written, independently of the tools used for code, artwork or videos.
 Hover over, focus or tap the icon beside the date to see the credit and a link to the [About page](https://filipkunc.com/about#writing).
 
+## Writing notes and annotated code
+
+In `src/content/posts/<slug>/index.mdx`, use a note for an optional detour.
+Put the explanation a reader needs to follow the code beside the expression itself.
+Here’s a complete example to paste below the frontmatter.
+
+````mdx
+import Note from '../../../components/ArticleNote.astro';
+import AnnotatedCode from '../../../components/AnnotatedCode.astro';
+
+<Note summary="Why draw the same pixel twice?">
+
+The second XOR restores the **original background**.
+
+<AnnotatedCode id="draw-twice" filename="pixel.js" marks={[
+  ['0b01', 'read', 'The background is cyan.'],
+  ['pixel ^ mask', 'write', 'Flip the high bit to get `11`.'],
+  ['drawn ^ mask', 'write', 'Flip it back to get `01`.'],
+]}>
+
+```js
+const pixel = 0b01
+const mask = 0b10
+const drawn = pixel ^ mask
+const restored = drawn ^ mask
+```
+
+</AnnotatedCode>
+
+</Note>
+````
+
+- A note accepts normal MDX. Use `label="Code"` to change the badge or `compact` for a demo. For rich headings, replace the `summary` prop with a child such as `<span slot="summary">Why <code>PUT</code> twice?</span>`.
+- Give each listing a unique `id` on the page. Link to it from the prose with `[the second XOR](#draw-twice)`. Keep a blank line on each side of the fence.
+- Each mark is `[exact expression, kind, explanation]`. Use `read` for a value, `write` for a change and `error` for a problem. Backticks in explanations render inline code. The expressions must be unique, single-line and non-overlapping. To mark two parts of one line, put the explanation on just one of the marks.
+- When a file already exists, use a self-closing listing with `source` (relative to the repo root) and `lang`. It links to GitHub automatically. Use `region` for a named region or an array of regions, `href` to override the link, or `code={text}` instead of `source` for a string.
+
+```mdx
+<AnnotatedCode id="disk" source="scripts/oxc-cross/compose.yaml" lang="yaml"
+  marks={[['windows:/storage', 'write', 'Keep the disk when recreating the container.']]} />
+```
+
+For comparisons, pass `tabs` with a `label` and the same listing options per tab.
+See [IronJump](src/content/posts/ironjump-blood/CollisionCode.astro) for multiple languages
+and [Nelinka](src/content/posts/nelinka/index.mdx) for a single Rust listing.
+Preview the post at `/posts/<slug>` with `npm run dev`.
+
 ## Deploying
 
 Every push to `main` starts the production workflow in

@@ -15,6 +15,8 @@ og:
 ---
 
 import Excerpt from '../../../components/Excerpt.astro';
+import AnnotatedCode from '../../../components/AnnotatedCode.astro';
+import Note from '../../../components/ArticleNote.astro';
 import DiagramDockur from '../../../components/DiagramDockur.astro';
 import DockurFirstBoot from '../../../components/DockurFirstBoot.astro';
 import DiagramAddonPaths from '../../../components/DiagramAddonPaths.astro';
@@ -127,17 +129,16 @@ It also generates the Windows password and stores it in `.env` outside the share
 
 In [compose.yaml](https://github.com/filipkunc/FilipKuncCom/blob/main/scripts/oxc-cross/compose.yaml) I made `/dev/kvm` available in the container and bound the web interface to localhost.
 
-<details>
-  <summary>See the Compose file and its three mounts</summary>
+<Note summary="See the Compose file and its three mounts">
 
-  <Excerpt source="scripts/oxc-cross/compose.yaml" lang="yaml" />
-
-  - `/storage` is a named volume with the virtual disk. This way I can recreate the container without reinstalling Windows and Visual Studio.
-  - `/shared` is the `stage/` directory on Linux which Windows sees as drive Z.
-  - `/oem` contains the batch file I use to install Visual Studio Build Tools at the end of Windows Setup.
+  <AnnotatedCode id="windows-mounts" source="scripts/oxc-cross/compose.yaml" lang="yaml" marks={[
+    ['windows:/storage', 'write', 'The virtual disk lives here. I can recreate the container and keep Windows and Visual Studio.'],
+    ['./stage:/shared:Z', 'write', 'Windows sees my Linux `stage/` directory as drive Z.'],
+    ['./oem:/oem:ro,Z', 'read', 'Setup runs the batch file here to install Visual Studio Build Tools.'],
+  ]} />
 
   The `:Z` at the end of `./stage:/shared:Z` is there because of SELinux on Fedora. It is just a coincidence that Dockur uses the same letter for the network drive in Windows.
-</details>
+</Note>
 
 I used `--timestamps` to see how long the individual steps took.
 
@@ -149,8 +150,7 @@ docker compose logs -f --timestamps
 On the first run you should see `Downloading Windows 11` and later `Booting Windows using QEMU`.
 Once you see the address of the web interface you can stop following the log with **Ctrl+C**. Windows will continue installing.
 
-<details>
-  <summary>How can I check that QEMU is using KVM?</summary>
+<Note summary="How can I check that QEMU is using KVM?">
 
   You can send `info kvm` to the QEMU monitor from Linux.
 
@@ -162,7 +162,7 @@ Once you see the address of the web interface you can stop following the log wit
   ```text
   kvm support: enabled
   ```
-</details>
+</Note>
 
 ### Windows desktop
 
@@ -218,8 +218,7 @@ Hello from Windows!
 MSVC 19.44
 ```
 
-<details>
-  <summary>What if Windows can't find drive Z?</summary>
+<Note summary="What if Windows can't find drive Z?">
 
   On my machine the drive was sometimes disconnected after restarting Windows.
   If `dir Z:\hello.c` fails, reconnect the drive in the same command prompt and repeat the commands above.
@@ -232,7 +231,7 @@ MSVC 19.44
     <video controls preload="none" playsinline width="1280" height="900" src={connect} poster={connected} aria-label="Reconnect drive Z after a failed lookup and run msvc.cmd in Windows" />
     <figcaption>I had to reconnect drive Z before I could run <code>msvc.cmd</code>.</figcaption>
   </figure>
-</details>
+</Note>
 
 Try changing the greeting to `Hello from Fedora!` in `stage/hello.c` on Linux and repeat the last command in Windows with ↑ and Enter.
 The compiler writes `hello.obj` and `hello.exe` to your Windows profile on the C: drive.
