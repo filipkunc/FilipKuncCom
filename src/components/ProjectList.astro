@@ -1,0 +1,9 @@
+---
+import { projects } from '../lib/projects';
+---
+
+<ul>
+  {projects.map(({ name, href, description }) => (
+    <li><a {href}>{name}</a> — {description}</li>
+  ))}
+</ul>

@@ -1,21 +1,18 @@
 ---
-import { Code } from 'astro:components';
 import { basename } from 'node:path';
-import type { ShikiTransformer } from 'shiki';
-import { CODE_DEFAULT_COLOR, CODE_THEMES } from '../../../lib/code-theme';
-import { locateRegion, readSource } from '../../../lib/snippets';
+import AnnotatedCode from '../../../components/AnnotatedCode.astro';
+import type { CodeMark } from '../../../lib/annotations';
+import { readExcerpt } from '../../../lib/snippets';
 import { bloodFile } from './repository';
 import upstream from '../../../../games/ironjump/upstream.json';
 
 interface Props { group: 'borrow' | 'append' | 'fix' | 'tests' }
 
-// Several highlights can share one note on the same line.
-type Mark = [expression: string, type: 'write' | 'read' | 'error', note?: string];
 interface Example {
   label: string;
   source: keyof typeof upstream.sources;
   regions: string[];
-  marks: Mark[];
+  marks: CodeMark[];
 }
 
 const rust = 'test/borrow.rs';
@@ -136,179 +133,15 @@ const [id, title] = {
   tests: ['crate-tests', 'Testing a falling stack in Blood'],
 }[group];
 
-const panels = examples[group].map(({ source, regions, marks, label }, index) => {
-  const path = 'games/ironjump/' + source;
-  const file = readSource(path);
-  const parts = regions.map(region => locateRegion(file, region));
-  const code = parts.map(p => p.code).join('\n\n');
-  const lines = code.split('\n');
-  // Anchor the notes to the actual compiler examples. A moved expression
-  // takes its note with it, and an ambiguous or missing one fails the build.
-  const highlights = marks.map(([expr, type, text]) => {
-    const start = code.indexOf(expr);
-    if (start < 0 || start !== code.lastIndexOf(expr)) {
-      throw new Error('Expected exactly one ' + expr + ' in ' + path + ' (' + regions + ')');
-    }
-    const line = code.slice(0, start).split('\n').length;
-    const noteId = [id, index, line].join('-');
-    return { start, end: start + expr.length, line, type, text: text ?? '', noteId, width: lines[line - 1].length };
-  });
-  const notes = highlights.filter(h => h.text);
-  for (const { line } of highlights) {
-    if (notes.filter(n => n.line === line).length !== 1) {
-      throw new Error('Expected one note per marked line in ' + path + ' (' + regions + ')');
-    }
-  }
-  const highlight: ShikiTransformer = {
-    preprocess() {
-      this.options.decorations = highlights.map(({ start, end, type, noteId }) => ({
-        start, end, properties: { class: 'mark ' + type, role: 'mark', 'aria-describedby': noteId },
-      }));
-    },
-    line(node, n) {
-      const note = notes.find(entry => entry.line === n);
-      if (note) this.addClassToHast(node, 'point ' + note.type);
-      // Copy reads innerText, which drops empty grid rows. Keep the break
-      // at the start of the next line, where WebKit preserves it too.
-      if (lines[n - 2] === '') {
-        node.children.unshift({
-          type: 'element', tagName: 'span', properties: { style: 'display:inline-block' },
-          children: [{ type: 'element', tagName: 'br', properties: {}, children: [] }],
-        });
-      }
-      const line = lines[n - 1];
-      const indent = line.length - line.trimStart().length;
-      node.properties.style = '--line:' + n + ';--width:' + line.length + 'ch;--indent:' + (indent + 2) + 'ch';
-    },
-  };
+const tabs = examples[group].map(({ source, regions, marks, label }) => {
+  const { code, startLine, endLine } = readExcerpt('games/ironjump/' + source, regions);
   return {
-    label, code, notes, highlight, file: basename(upstream.sources[source]), count: lines.length,
-    href: bloodFile(upstream.sources[source], parts[0].startLine, parts.at(-1)!.endLine),
+    label, code, marks, filename: basename(upstream.sources[source]),
+    href: bloodFile(upstream.sources[source], startLine, endLine),
     lang: source.endsWith('.cpp') ? 'cpp' as const : 'rust' as const,
+    bracket: marks.some(([, type]) => type === 'error'),
   };
 });
 ---
 
-<figure {id} aria-label={title}>
-  {panels.map(({ label, code, notes, highlight, count, file, href, lang }, index) => (
-    <Fragment>
-      <label>
-        <input type="radio" name={id} checked={index === 0} />
-        {label}
-      </label>
-      <div class="listing" style={{ '--count': count }}>
-        <div class="code-file-label">
-          <a {href} target="_blank" rel="noopener noreferrer">{file} <span aria-hidden="true">↗</span></a>
-        </div>
-        <Code code={code} lang={lang} themes={CODE_THEMES} defaultColor={CODE_DEFAULT_COLOR} transformers={[highlight]} />
-        {notes.some(n => n.type === 'error') && (
-          <span class="bracket" aria-hidden="true" style={{ '--start': notes[0].line, '--end': notes.at(-1)!.line }}></span>
-        )}
-        {notes.map(({ line, type, text, width, noteId }) => (
-          <span id={noteId} role="note" class:list={['note', type]} style={{ '--line': line, '--width': width + 'ch' }}>
-            <span>{text.split('`').map((part, i) => i % 2 ? <code>{part}</code> : part)}</span>
-          </span>
-        ))}
-      </div>
-    </Fragment>
-  ))}
-</figure>
-
-<style>
-  figure {
-    --move: light-dark(#994000, #ffc06d);
-    --stop: light-dark(#b22237, #ff929c);
-    container-type: inline-size;
-    position: relative; display: flex; flex-wrap: wrap; margin: 1.25rem 0;
-  }
-  label {
-    padding: 0.45rem 0.85rem; margin-right: 0.2rem;
-    color: var(--muted); font-size: 0.87rem; cursor: pointer;
-    border: 1px solid var(--rule); border-bottom: none; border-radius: 6px 6px 0 0;
-    background: color-mix(in srgb, var(--fg) 3%, var(--bg));
-  }
-  input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: -2px; }
-  label:hover, label:has(:checked) { color: var(--fg); }
-  label:has(:checked) { background: var(--bg); box-shadow: inset 0 2px var(--accent); }
-  label:has(:checked) + .listing { display: grid; }
-  .listing {
-    --size: 0.84rem; --gutter: 1.75rem;
-    order: 1; width: 100%; min-width: 0; display: none;
-    grid-template-columns: minmax(0, 1fr);
-    border: 1px solid var(--rule); border-radius: 0 6px 6px 6px;
-    background: color-mix(in srgb, var(--fg) 2%, var(--bg)); padding-bottom: 0.85rem;
-  }
-  .code-file-label {
-    grid-area: 1 / 1 / 2 / -1; padding: 0.3rem 0.5rem 0.3rem 0.85rem;
-    border-bottom: 1px solid var(--rule); margin-bottom: 0.85rem;
-    font: 0.78rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  /* A row per source line, plus an empty row for its note on small screens.
-     The notes stay outside the pre, so the copy button only copies code. */
-  .listing :global(pre.astro-code), .listing :global(pre code) {
-    display: grid; grid-template-rows: subgrid; grid-column: 1;
-    white-space: normal; min-width: 0;
-  }
-  .listing :global(pre.astro-code) {
-    grid-row: 2 / span calc(var(--count) * 2);
-    background: transparent !important; --shiki-light-bg: transparent !important;
-    margin: 0; padding: 0; overflow: visible !important; font-size: var(--size); line-height: 1.65;
-  }
-  .listing :global(pre code) { grid-row: 1 / -1; }
-  .listing :global(.line) {
-    grid-row: calc(var(--line) * 2 - 1); white-space: pre-wrap;
-    padding-inline: var(--gutter) 0.75rem; overflow-wrap: anywhere; position: relative;
-  }
-  .listing :global(.line:empty) { min-height: 0.65lh; }
-  .listing :global(.write) { --ink: var(--move); }
-  .listing :global(.read) { --ink: var(--link); }
-  .listing :global(.error) { --ink: var(--stop); }
-  .listing :global(.mark) {
-    box-shadow: inset 0 -1.5px var(--ink), inset 0 -3em color-mix(in srgb, var(--ink) 13%, transparent);
-    border-radius: 2px;
-  }
-  .listing :global(.point), .note {
-    --offset: max(53%, calc(var(--width) + var(--gutter) + 2.5rem));
-  }
-  .listing :global(.point)::after {
-    content: ''; position: absolute; top: calc(0.5lh - 4px);
-    left: calc(var(--gutter) + var(--width) + 0.5rem); right: calc(100% - var(--offset) + 0.45rem);
-    height: 8px; background: color-mix(in srgb, var(--ink) 80%, transparent);
-    clip-path: polygon(0 50%, 6px 0, 6px 41%, 100% 41%, 100% 59%, 6px 59%, 6px 100%);
-  }
-  .bracket {
-    grid-column: 1; grid-row: calc(var(--start) * 2) / calc(var(--end) * 2);
-    margin-left: 0.65rem; width: 0.7rem; transform: translateY(calc(var(--size) * 0.825));
-    border: 1.5px solid var(--move); border-right: 0; border-radius: 5px 0 0 5px;
-    pointer-events: none;
-  }
-  .note {
-    grid-column: 1; grid-row: calc(var(--line) * 2);
-    margin-left: var(--offset); padding: 0.08rem 0.75rem 0.2rem 0;
-    font: var(--size)/1.35 ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, monospace;
-    color: var(--ink);
-  }
-  .note > span { font: 0.86rem/1.35 ui-sans-serif, system-ui, sans-serif; }
-  .note code {
-    white-space: nowrap; font-size: 0.95em; font-weight: 600; padding: 0; background: transparent;
-  }
-  @container (max-width: 40rem) {
-    .listing { --size: 0.81rem; --gutter: 1.15rem; }
-    .listing :global(.point)::after { display: none; }
-    .listing :global(.line) {
-      padding-inline: calc(var(--gutter) + var(--indent)) 0.45rem;
-      text-indent: calc(-1 * var(--indent));
-    }
-    .bracket { margin-left: 0.4rem; width: 0.5rem; }
-    .note {
-      grid-row: calc(var(--line) * 2 + 1);
-      margin: 0; padding: 0.1rem 0.75rem 0.45rem 2.45rem;
-    }
-    .note::before { content: '↳'; margin-left: -1.2rem; width: 1.2rem; display: inline-block; }
-  }
-  @container (max-width: 25rem) {
-    label { padding: 0.5rem 0.55rem; font-size: 0.82rem; }
-    .listing { --size: 0.77rem; }
-  }
-</style>
+<AnnotatedCode {id} {title} {tabs} />

@@ -12,6 +12,7 @@ og:
 
 import Profile from './Profile.astro';
 import Excerpt from '../../../components/Excerpt.astro';
+import AnnotatedCode from '../../../components/AnnotatedCode.astro';
 import sqlUrl from './code/webgpu-gl-calls.sql?url';
 
 import Clip from './Clip.astro';
@@ -51,9 +52,16 @@ Put a lamp at *L* above a platform *AB*. Draw a line from *L* through *A* and an
 
 I measure both ends of the platform from the lamp. That gives me two vectors, `a = A − L` and `b = B − L`. Multiplying them by the same number gives me the far ends of the shadow, *A′* and *B′*. The dashed diagonal divides it into two triangles, *T₁* and *T₂*.
 
-The closer the lamp gets to the platform, the smaller the perpendicular distance *d* becomes. That’s `distance` in the code. I increase `scale` so the far edge reaches beyond the lamp’s square texture. Clipping the shadow to that square can add a corner, so I use a loop to draw the triangles.
+The closer the lamp gets to the platform, the smaller the perpendicular distance *d* becomes. I increase `scale` so the far edge reaches beyond the lamp’s square texture. Clipping the shadow to that square can add a corner, so I use a loop to draw the triangles.
 
-<Excerpt source="src/content/posts/nelinka/code/lighting.rs" lang="rust" label="src/lighting.rs › project" href="https://github.com/filipkunc/Nelinka/blob/04ab18b75a56/src/lighting.rs#L82-L86" />
+<AnnotatedCode id="project-shadow" source="src/content/posts/nelinka/code/lighting.rs" lang="rust"
+  filename="src/lighting.rs › project" href="https://github.com/filipkunc/Nelinka/blob/04ab18b75a56/src/lighting.rs#L82-L86"
+  marks={[
+    ['distance', 'read', 'The distance `d` from the lamp to the line through A and B.'],
+    ['b * scale, a * scale', 'read', 'B′ and A′, before clipping the shadow to the texture.'],
+    ['triangles.push', 'write', 'In the diagram I get ABB′ first and then AB′A′. Both start at A.'],
+    ['polygon[0]', 'read'],
+  ]} />
 
 ### What does one lamp add?
 

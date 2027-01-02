@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PostList from '../components/PostList.astro';
+import ProjectList from '../components/ProjectList.astro';
 import { getSortedPosts, PAGE_SIZE, pageUrl } from '../lib/posts';
 
 const allPosts = await getSortedPosts();
@@ -18,9 +19,5 @@ const hasMore = allPosts.length > posts.length;
   )}
 
   <h2>Projects</h2>
-  <ul>
-    <li><a href="/meshmaker">MeshMaker</a> — WebGL2 + WASM port of a 3D mesh editor for macOS | Windows | Linux.</li>
-    <li><a href="/space-warrior">Space Warrior</a> — Platformer in DirectX and C++ ported to web (2002-2003).</li>
-    <li><a href="/gentis">Gentis</a> — OpenGL 3D third-person shooter (2004-2005).</li>
-  </ul>
+  <ProjectList />
 </Layout>

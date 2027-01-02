@@ -1,17 +1,22 @@
 ---
 interface Props {
+  /** Use the summary slot instead when the question contains markup. */
+  summary?: string;
   label?: string;
   compact?: boolean;
   class?: string;
 }
 
-const { label = 'Note', compact = false, class: className } = Astro.props;
+const { summary, label = 'Note', compact = false, class: className } = Astro.props;
+if (!summary?.trim() && !Astro.slots.has('summary')) {
+  throw new Error('ArticleNote needs a summary prop or a summary slot.');
+}
 ---
 
 <details class:list={[className, { compact }]}>
   <summary>
     <span class="label">{label}</span>
-    <slot name="summary" />
+    <span class="question"><slot name="summary">{summary}</slot></span>
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
@@ -44,6 +49,7 @@ const { label = 'Note', compact = false, class: className } = Astro.props;
   }
   summary::-webkit-details-marker { display: none; }
   summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .question { overflow-wrap: anywhere; }
   .label {
     color: var(--link);
     border-inline-end: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
@@ -59,7 +65,7 @@ const { label = 'Note', compact = false, class: className } = Astro.props;
     border-bottom: 1px solid var(--edge);
   }
   details[open] summary svg { transform: rotate(180deg); }
-  .body { padding-inline: var(--inset); }
+  .body { padding-inline: var(--inset); overflow-wrap: anywhere; }
   .body :global(p code) {
     display: inline-block;
     max-width: 100%;
@@ -96,19 +102,19 @@ const { label = 'Note', compact = false, class: className } = Astro.props;
   @media (max-width: 40rem) {
     /* Leave room for Copy and wrap commands between tokens, keeping flags intact. */
     details:not(.compact) .body :global(.code-wrap > pre) { padding-top: 2.4rem; }
-    .body :global(pre[data-language="sh"]) {
+    .body :global(pre[data-language="sh"]:not(.code-file-label + pre)) {
       padding-inline: 0.7rem;
       font-size: 0.82rem;
       white-space: pre-wrap;
     }
-    .body :global(pre[data-language="sh"] .line) {
+    .body :global(pre[data-language="sh"]:not(.code-file-label + pre) .line) {
       display: inline-block;
       width: 100%;
       padding-inline-start: 1rem;
       text-indent: -1rem;
       text-wrap: balance;
     }
-    .body :global(pre[data-language="sh"] .line > span) {
+    .body :global(pre[data-language="sh"]:not(.code-file-label + pre) .line > span) {
       display: inline-block;
       text-indent: 0;
       white-space: pre;

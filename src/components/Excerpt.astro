@@ -4,7 +4,7 @@
 import { basename } from 'node:path';
 import { Code } from 'astro:components';
 import CodeFile from './CodeFile.astro';
-import { readSource, locateRegion, sourceUrl } from '../lib/snippets';
+import { readExcerpt, sourceUrl } from '../lib/snippets';
 
 interface Props {
   source: string;
@@ -19,11 +19,7 @@ interface Props {
 }
 
 const { source, region, lang, label, href: hrefOverride } = Astro.props;
-const full = readSource(source);
-
-const located = region
-  ? locateRegion(full, region)
-  : { code: full, startLine: 1, endLine: full.split('\n').length };
+const located = readExcerpt(source, region);
 
 // When several excerpts come from the same file, the bare filename repeats and
 // reads as "the same file again". Append the region so the label is a

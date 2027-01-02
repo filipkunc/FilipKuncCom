@@ -2,6 +2,8 @@ import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
+import { unified } from '@astrojs/markdown-remark';
+import { remarkAnnotatedCode } from './src/lib/remark-annotated-code.mjs';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import fs from 'node:fs';
@@ -58,11 +60,12 @@ export default defineConfig({
     // (including 2x for high-DPI screens). Applies to Markdown ![]() too.
     layout: 'constrained',
   },
-  // KaTeX for math in posts. mdx() inherits these by default
-  // (extendMarkdownConfig), so $inline$ and $$block$$ work in .mdx too.
+  // MDX inherits these plugins, including KaTeX for inline and block math.
   markdown: {
-    remarkPlugins: [remarkMath],
-    rehypePlugins: [rehypeKatex],
+    processor: unified({
+      remarkPlugins: [remarkMath, remarkAnnotatedCode],
+      rehypePlugins: [rehypeKatex],
+    }),
     // Dual syntax-highlight themes. Shiki bakes the dark palette inline (the
     // site is dark-first, so this keeps the existing look with no regression)
     // and exposes the light palette as --shiki-light* custom properties. CSS in
